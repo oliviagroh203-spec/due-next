@@ -123,6 +123,9 @@ import {
   morningSummary,
   sundayPlan,
   pinnedTasks,
+  planSessions,
+  SESSION_MINUTES,
+  sessionMinutes,
   HOLIDAYS_KEY,
   cleanDarkSetting,
   DARK_KEY,
@@ -5213,6 +5216,7 @@ const CHAT_HELP = [
   "• “econ homework due Friday at 5, probably 2 hours”",
   "• “study group tomorrow 3-5 at Grainger Library” (an event)",
   "• “when am I free tomorrow?”",
+  "• “gym 3 times” (plans them around your week)",
   "• “when's my busiest week?” or “how busy is next week?”",
   "• “what's due this week?”",
   "• “I have 45 minutes”",
@@ -5272,6 +5276,58 @@ function offerToAddEvent(details) {
         },
       },
       { label: "Cancel", onClick: () => addChatMessage("Okay, I didn't add it.") },
+    ],
+  });
+}
+
+// "gym 3 times": sessions spread over the next 7 days in free time around classes and events, an
+// hour each (shorter on a busy week unless a length was given), shown before anything is added.
+const PLAN_AHEAD_SESSION_DAYS = 7;
+
+function offerActivityPlan({ name, times, minutes }) {
+  const now = new Date();
+  const todayKey = toDateKey(now);
+  const weeks = semesterWeeks(tasks, todayKey, { workload: chosenWorkload(), events: semesterEvents() });
+  const levelOf = (dateKey) => weeks.find((week) => week.start === startOfWeek(dateKey))?.level ?? "free";
+  const lengthFor = (dateKey) => minutes ?? sessionMinutes(levelOf(dateKey));
+  const days = Array.from({ length: PLAN_AHEAD_SESSION_DAYS }, (_, index) => {
+    const date = addDays(todayKey, index);
+    const busy = eventsOn(date).filter((entry) => entry.start);
+    return { date, windows: freeWindows(busy, index === 0 ? nowInMinutes() : 0) };
+  });
+  const sessions = planSessions(times, lengthFor, days);
+  if (sessions.length === 0) {
+    addChatMessage(`I couldn't find time for ${name.toLowerCase()} in the next 7 days between 8 AM and 10 PM.`);
+    return;
+  }
+  const clock = clockFromMinutes;
+  const lines = sessions.map(({ date, start, end }) => `• ${formatDay(date, { weekday: "short", month: "short", day: "numeric" })}, ${formatShortTime(clock(start))}–${formatShortTime(clock(end))}`);
+  const shortened = !minutes && sessions.some(({ date }) => lengthFor(date) < SESSION_MINUTES);
+  const notes = [
+    sessions.length < times ? `I could only fit ${sessions.length} of ${times}, since the other days are full.` : "",
+    shortened ? "It's a busy week, so I kept some shorter to leave room for your work." : "",
+  ].filter(Boolean);
+  addChatMessage(`Here's a plan for ${name.toLowerCase()} in the next 7 days:\n${lines.join("\n")}${notes.length ? `\n${notes.join(" ")}` : ""}`, {
+    actions: [
+      {
+        label: "Add to my calendar",
+        onClick: () => {
+          const added = sessions.map(({ date, start, end }) => createEvent({ name, date, start: clock(start), end: clock(end) }));
+          events.push(...added);
+          persistEvents();
+          render();
+          addChatMessage(`Added ${added.length} ${name.toLowerCase()} session${added.length === 1 ? "" : "s"} to your calendar ✓`);
+          showToast(`Added ${added.length} ${name.toLowerCase()} session${added.length === 1 ? "" : "s"}.`, {
+            undo: () => {
+              const ids = new Set(added.map((event) => event.id));
+              events = events.filter((event) => !ids.has(event.id));
+              persistEvents();
+              render();
+            },
+          });
+        },
+      },
+      { label: "Not now", onClick: () => addChatMessage("Okay, I didn't add them.") },
     ],
   });
 }
@@ -5493,6 +5549,9 @@ function replyToMessage(text) {
       break;
     case "free":
       replyWithFreeTime(request.date);
+      break;
+    case "planActivity":
+      offerActivityPlan(request);
       break;
     default:
       addChatMessage(`Sorry, I didn't understand that. I'm a simple helper, so I only know certain phrases.\n\n${CHAT_HELP}`);

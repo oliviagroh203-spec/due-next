@@ -1117,6 +1117,60 @@ export const PLAN_PERIODS = {
   evening: { label: "Evening", start: 17 * 60, end: PLAN_DAY_END },
 };
 
+// Planning something you want to do a few times this week ("gym 3 times"): sessions spread over the
+// next days, in free time, late afternoon first. A normal session is an hour; on a busy week it's
+// shorter, so there's more room for work (the friend's idea: busier week, smaller gym times).
+export const SESSION_MINUTES = 60;
+const PREFERRED_SESSION_START = 16 * 60;
+const NUMBER_WORDS = { once: 1, twice: 2, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+
+// "gym 3 times", "plan gym twice this week", "run 4 times for 30 min", "yoga 2x, 90 minutes each".
+// Returns { name, times, minutes } (minutes null when not given), or null.
+export function parseActivityPlan(text) {
+  const match = text
+    .trim()
+    .match(
+      /^(?:plan|schedule|add)?\s*(.+?)\s+(?:(\d|one|two|three|four|five|six|seven)\s*(?:times?|x)|(once|twice))(?:\s+(?:a|this|per|next)\s+week)?(?:\s*(?:,|for|at)?\s*(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b(?:\s+each)?)?[\s.!]*$/i,
+    );
+  if (!match) return null;
+  const name = match[1].trim().replace(/^(?:go\s+to\s+(?:the\s+)?|do\s+)/i, "");
+  const count = match[2] ?? match[3];
+  const times = NUMBER_WORDS[count.toLowerCase()] ?? Number(count);
+  if (!name || times < 1 || times > 7) return null;
+  const amount = match[4] ? Number(match[4]) : null;
+  const minutes = amount === null ? null : Math.round(/^h/i.test(match[5]) ? amount * 60 : amount);
+  return { name: name.charAt(0).toUpperCase() + name.slice(1), times, minutes: minutes && minutes >= 10 && minutes <= 240 ? minutes : null };
+}
+
+// How long a session should be in a week of this busy level: an hour normally, 45 minutes on a busy
+// week, 30 on a very busy one (never under 30).
+export function sessionMinutes(level, base = SESSION_MINUTES) {
+  const scale = level === "very-busy" ? 0.5 : level === "busy" ? 0.75 : 1;
+  return Math.max(30, Math.round((base * scale) / 15) * 15);
+}
+
+// Picks up to `times` days from days ([{ date, windows: [{ start, end }] }], soonest first) and a
+// time on each, spread out so they aren't back to back: [{ date, start, end }] in minutes.
+// lengthFor(date) is how long each one is. A slot starts at 4 PM when it can, else the latest free
+// time that fits before then, else the first that fits, on a quarter hour.
+export function planSessions(times, lengthFor, days) {
+  const slotOn = ({ date, windows }) => {
+    const length = lengthFor(date);
+    const fits = windows
+      .map((window) => ({ start: Math.ceil(window.start / 15) * 15, end: window.end }))
+      .filter((window) => window.end - window.start >= length);
+    if (fits.length === 0) return null;
+    const preferred = fits.find((window) => window.start <= PREFERRED_SESSION_START && window.end >= PREFERRED_SESSION_START + length);
+    const later = fits.find((window) => window.start >= PREFERRED_SESSION_START);
+    const start = preferred ? PREFERRED_SESSION_START : later ? later.start : fits.at(-1).end - length - ((fits.at(-1).end - length) % 15);
+    return { date, start, end: start + length };
+  };
+  const open = days.map(slotOn).filter(Boolean);
+  if (open.length <= times) return open;
+  // Spread evenly across the open days: 3 out of 7 lands on the 1st, 4th, and 7th.
+  return Array.from({ length: times }, (_, index) => open[times === 1 ? 0 : Math.round((index * (open.length - 1)) / (times - 1))]);
+}
+
 // The free gaps between calendar events (timed entries with "HH:MM" start and end) within a range
 // of the day (8 AM to 10 PM unless given) and from now on, with a 10-minute buffer around each event.
 // Gaps too short to work in are left out. Returns [{ start, end }] in minutes.
@@ -1360,6 +1414,9 @@ export function understandMessage(text, tasks, now) {
   if (/^(hi|hello|hey|yo)\b[\s!.]*$/i.test(message)) return { type: "hello" };
   if (/\b(help|what can you)\b/i.test(message)) return { type: "help" };
   if (/\b(streak|progress|how am i doing)\b/i.test(message)) return { type: "progress" };
+
+  const activity = parseActivityPlan(message);
+  if (activity) return { type: "planActivity", ...activity };
 
   if (/\b(busiest|crunch)\b/i.test(message)) return { type: "busiest" };
   if (/\bhow\s+(?:busy|bad|heavy|full|packed)\b/i.test(message)) return { type: "busyWeek", weekStart: askedWeekStart(message, todayKey) };
