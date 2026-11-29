@@ -5116,3 +5116,44 @@ h1 {
     display: none;
   }
 }
+
+/* Touch screens: the ☆ pin, the lock, and the link get finger-sized tap areas (about 44px, Apple's
+   guide), while the symbols themselves only grow a little. The lock's circle is drawn inside its
+   bigger tap area. */
+@media (pointer: coarse) {
+  .chip-star,
+  .chip-link {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .chip-star {
+    font-size: 1.15rem;
+  }
+
+  .chip-focus {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: none;
+    border: none;
+  }
+
+  .chip-focus::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 50%;
+  }
+
+  .chip-focus svg {
+    position: relative;
+  }
+}
