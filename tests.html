@@ -54,6 +54,9 @@
         isDarkNow,
         parseActivityPlan,
         planSessions,
+        planStudySessions,
+        examsToStudyFor,
+        withoutBlocks,
         sessionMinutes,
         guessFinalsDate,
         describeFinalsCountdown,
@@ -639,6 +642,37 @@
         assertEqual(show(planSessions(6, () => 60, days))[4], "2026-12-02 17:15-18:15");
         // More than fit: every open day once.
         assertEqual(planSessions(7, () => 60, days).length, 6);
+      });
+
+      test("busy weeks get study time on the days before each exam, around other plans", () => {
+        const exam = (name, due) => ({ ...task(name, due), course: "MATH 220" });
+        const levels = { "2026-11-29": "busy", "2026-12-06": "very-busy" };
+        const levelOf = (date) => levels[date < "2026-12-06" ? "2026-11-29" : "2026-12-06"];
+        const list = [exam("Exam 2", "2026-12-03"), exam("Quiz 9", "2026-12-02"), exam("Final project", "2026-12-04"), exam("Midterm", "2026-12-07")];
+        // Quizzes and projects don't count; soonest first.
+        assertEqual(examsToStudyFor(list, "2026-11-28", levelOf).map(({ task, level }) => `${task.name} ${level}`), ["Exam 2 busy", "Midterm very-busy"]);
+        // Not on a light week.
+        assertEqual(examsToStudyFor(list, "2026-11-28", () => "light"), []);
+
+        const days = Array.from({ length: 7 }, (_, index) => ({ date: addDays("2026-11-28", index), windows: [{ start: 8 * 60, end: 22 * 60 }] }));
+        days[4].windows = [{ start: 8 * 60, end: 8 * 60 + 30 }]; // Dec 2 has only half an hour
+        const clock = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+        const { sessions, missed } = planStudySessions(examsToStudyFor(list, "2026-11-28", levelOf), days);
+        // Exam 2 (busy): 2 days before, but Dec 2 has no hour. Midterm (very busy): 3 days before.
+        assertEqual(
+          sessions.map(({ task, date, start, end }) => `${task.name} ${date} ${clock(start)}-${clock(end)}`),
+          ["Exam 2 2026-12-01 19:00-20:00", "Midterm 2026-12-04 19:00-20:00"],
+        );
+        assertEqual(missed, 1);
+        // Dec 5 and 6 are past the 7 days planned, so they're skipped, not counted as full.
+
+        // A gym session at 7 PM pushes study after it, with a 10-minute gap.
+        const open = withoutBlocks([{ start: 8 * 60, end: 22 * 60 }], [{ start: 19 * 60, end: 20 * 60 }]);
+        assertEqual(open, [{ start: 8 * 60, end: 18 * 60 + 50 }, { start: 20 * 60 + 10, end: 22 * 60 }]);
+        const pushed = planStudySessions([{ task: exam("Exam 2", "2026-11-30"), level: "busy" }], [{ date: "2026-11-29", windows: open }]);
+        assertEqual(pushed.sessions.map(({ start }) => clock(start)), ["20:15"]);
+        assertEqual(understandMessage("plan study time", [], new Date("2026-11-28T10:00")).type, "planStudy");
+        assertEqual(understandMessage("plan my day", [], new Date("2026-11-28T10:00")).type, "plan");
       });
 
       test("only the first copy of a repeating task gets its steps", () => {

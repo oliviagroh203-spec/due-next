@@ -1153,22 +1153,93 @@ export function sessionMinutes(level, base = SESSION_MINUTES) {
 // time on each, spread out so they aren't back to back: [{ date, start, end }] in minutes.
 // lengthFor(date) is how long each one is. A slot starts at 4 PM when it can, else the latest free
 // time that fits before then, else the first that fits, on a quarter hour.
+// A start time for something `length` minutes long in these free windows: at `preferred` when it
+// fits, else the first time after it, else the latest that fits before it, on a quarter hour. Null
+// when nothing fits.
+function pickStart(windows, length, preferred) {
+  const fits = windows
+    .map((window) => ({ start: Math.ceil(window.start / 15) * 15, end: window.end }))
+    .filter((window) => window.end - window.start >= length);
+  if (fits.length === 0) return null;
+  const atPreferred = fits.find((window) => window.start <= preferred && window.end >= preferred + length);
+  const later = fits.find((window) => window.start >= preferred);
+  const last = fits.at(-1);
+  return atPreferred ? preferred : later ? later.start : last.end - length - ((last.end - length) % 15);
+}
+
 export function planSessions(times, lengthFor, days) {
   const slotOn = ({ date, windows }) => {
     const length = lengthFor(date);
-    const fits = windows
-      .map((window) => ({ start: Math.ceil(window.start / 15) * 15, end: window.end }))
-      .filter((window) => window.end - window.start >= length);
-    if (fits.length === 0) return null;
-    const preferred = fits.find((window) => window.start <= PREFERRED_SESSION_START && window.end >= PREFERRED_SESSION_START + length);
-    const later = fits.find((window) => window.start >= PREFERRED_SESSION_START);
-    const start = preferred ? PREFERRED_SESSION_START : later ? later.start : fits.at(-1).end - length - ((fits.at(-1).end - length) % 15);
-    return { date, start, end: start + length };
+    const start = pickStart(windows, length, PREFERRED_SESSION_START);
+    return start === null ? null : { date, start, end: start + length };
   };
   const open = days.map(slotOn).filter(Boolean);
   if (open.length <= times) return open;
   // Spread evenly across the open days: 3 out of 7 lands on the 1st, 4th, and 7th.
   return Array.from({ length: times }, (_, index) => open[times === 1 ? 0 : Math.round((index * (open.length - 1)) / (times - 1))]);
+}
+
+// Free windows ([{ start, end }]) with these blocks taken out, plus the usual 10-minute buffer
+// around each (so study doesn't start the second the gym ends).
+export function withoutBlocks(windows, blocks) {
+  let open = windows;
+  for (const block of blocks) {
+    const start = block.start - EVENT_BUFFER_MINUTES;
+    const end = block.end + EVENT_BUFFER_MINUTES;
+    open = open.flatMap((window) => {
+      if (start >= window.end || end <= window.start) return [window];
+      return [
+        { start: window.start, end: Math.min(window.end, start) },
+        { start: Math.max(window.start, end), end: window.end },
+      ].filter((part) => part.end - part.start >= SHORTEST_BLOCK_MINUTES);
+    });
+  }
+  return open;
+}
+
+// Study time before exams on busy weeks (round two of the friend's idea): an hour on each of the 2
+// days before an exam in a Busy week, 3 days in a Very busy one, in the evening when it fits.
+export const STUDY_MINUTES = 60;
+const PREFERRED_STUDY_START = 19 * 60;
+const STUDY_DAYS_BEFORE = { busy: 2, "very-busy": 3 };
+
+// Unfinished exams, midterms, finals, and tests (not quizzes or projects) due after today, on a Busy
+// or Very busy week, with at least one study day inside the `horizonDays` planned (so an exam up to 3
+// days past them still counts). levelOf(dateKey) is that week's level. Returns [{ task, level }],
+// soonest first.
+export function examsToStudyFor(tasks, todayKey, levelOf, horizonDays = 7) {
+  const last = addDays(todayKey, horizonDays - 1 + Math.max(...Object.values(STUDY_DAYS_BEFORE)));
+  return tasks
+    .filter((task) => !task.done && task.due > todayKey && task.due <= last)
+    .filter((task) => BIG_EXAM_WORDS.test(task.name) && !PROJECT_WORDS.test(task.name))
+    .map((task) => ({ task, level: levelOf(task.due) }))
+    .filter(({ task, level }) => STUDY_DAYS_BEFORE[level] && addDays(task.due, -STUDY_DAYS_BEFORE[level]) < addDays(todayKey, horizonDays))
+    .sort((a, b) => (a.task.due < b.task.due ? -1 : a.task.due > b.task.due ? 1 : 0));
+}
+
+// Study sessions for these exams on the days before each one, in the days' free windows
+// ([{ date, windows }], already without anything else being planned). Two sessions never overlap.
+// Returns { sessions: [{ task, date, start, end }], missed: number of days with no room }.
+export function planStudySessions(exams, days) {
+  const free = new Map(days.map((day) => [day.date, day.windows]));
+  const sessions = [];
+  let missed = 0;
+  for (const { task, level } of exams) {
+    for (let before = STUDY_DAYS_BEFORE[level]; before >= 1; before -= 1) {
+      const date = addDays(task.due, -before);
+      if (!free.has(date)) continue;
+      const start = pickStart(free.get(date), STUDY_MINUTES, PREFERRED_STUDY_START);
+      if (start === null) {
+        missed += 1;
+        continue;
+      }
+      const session = { task, date, start, end: start + STUDY_MINUTES };
+      sessions.push(session);
+      free.set(date, withoutBlocks(free.get(date), [session]));
+    }
+  }
+  sessions.sort((a, b) => (a.date === b.date ? a.start - b.start : a.date < b.date ? -1 : 1));
+  return { sessions, missed };
 }
 
 // The free gaps between calendar events (timed entries with "HH:MM" start and end) within a range
@@ -1415,6 +1486,9 @@ export function understandMessage(text, tasks, now) {
   if (/\b(help|what can you)\b/i.test(message)) return { type: "help" };
   if (/\b(streak|progress|how am i doing)\b/i.test(message)) return { type: "progress" };
 
+  if (/^(?:plan|schedule|add)\s+(?:my\s+|some\s+)?(?:study|studying)(?:\s+time|\s+sessions?)?(?:\s+for\s+(?:my\s+)?exams?)?[\s.!]*$/i.test(message)) {
+    return { type: "planStudy" };
+  }
   const activity = parseActivityPlan(message);
   if (activity) return { type: "planActivity", ...activity };
 
