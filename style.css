@@ -4458,10 +4458,16 @@ body[data-mode="semester"] :is(#go-to-today, #previous-period, #next-period, #pe
   font-size: 0.9rem;
 }
 
+/* width: 0 so a long assignment name can't stretch the page: a dropdown is otherwise as wide as its
+   longest choice. It grows from there to fill the row. */
 .grades-add-task {
+  width: 0;
   min-width: 0;
-  max-width: 100%;
   flex: 1 1 220px;
+}
+
+.semester-page {
+  min-width: 0;
 }
 
 .grades-add-save {
@@ -5084,5 +5090,13 @@ h1 {
     left: 0;
     right: 0;
     width: auto;
+  }
+}
+
+/* Phones: in Add a score, the assignment gets its own line; score, %, and Save sit under it. */
+@media (max-width: 520px) {
+  .grades-add-label,
+  .grades-add-task {
+    flex-basis: 100%;
   }
 }
