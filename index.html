@@ -937,9 +937,16 @@
         </div>
         <div id="weight-section" class="form-row">
           <div class="row-content weight-row">
-            <label for="task-weight">Worth</label>
-            <input id="task-weight" class="weight-input" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="—" />
-            <span class="weight-hint">% of your grade (optional)</span>
+            <span class="weight-pair">
+              <label for="task-weight">Worth</label>
+              <input id="task-weight" class="weight-input" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="—" />
+              <span class="weight-hint">% of grade</span>
+            </span>
+            <span class="weight-pair">
+              <label for="task-score">Score</label>
+              <input id="task-score" class="weight-input" type="number" min="0" max="150" step="0.1" inputmode="decimal" placeholder="—" />
+              <span class="weight-hint">% you got</span>
+            </span>
           </div>
         </div>
         <div id="estimate-section" class="form-row">

@@ -93,6 +93,7 @@ import {
   PLAN_PERIODS,
   guessCourse,
   gradeWeights,
+  classGrades,
   parseGradeBreakdown,
   markPastAsDone,
   newCanvasEvents,
@@ -252,6 +253,7 @@ const remindersSection = document.getElementById("reminders-section");
 const remindersSummary = document.getElementById("reminders-summary");
 const weightSection = document.getElementById("weight-section");
 const weightInput = document.getElementById("task-weight");
+const scoreInput = document.getElementById("task-score");
 const notesSection = document.getElementById("notes-section");
 const notesInput = document.getElementById("task-notes");
 const notesLinks = document.getElementById("notes-links");
@@ -1412,6 +1414,44 @@ function renderFinalsCountdown(weeks, todayKey) {
   return box;
 }
 
+// Grades so far, one line per class with a score: "MATH 220: 88% (B+) so far · 35% of the grade
+// done", then "Final grade if you keep this up: B+". Scores are typed in the task form.
+function renderGrades() {
+  const box = document.createElement("section");
+  box.className = "grades-card";
+  box.setAttribute("aria-labelledby", "grades-title");
+  const title = document.createElement("h3");
+  title.id = "grades-title";
+  title.textContent = "Grades";
+  box.append(title);
+  const grades = classGrades(calendarTasks());
+  if (grades.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "grades-empty";
+    empty.textContent = "Type the score you got in a task's Score box (click its name) to see your grade in that class here.";
+    box.append(empty);
+    return box;
+  }
+  const list = document.createElement("ul");
+  list.className = "grades-list";
+  for (const grade of grades) {
+    const item = document.createElement("li");
+    const line = document.createElement("p");
+    line.className = "grades-line";
+    const course = document.createElement("strong");
+    course.textContent = `${grade.course}: `;
+    const done = grade.weighted ? ` · ${grade.doneWeight}% of the grade done` : ` · from ${grade.scored} score${grade.scored === 1 ? "" : "s"}`;
+    line.append(course, `${grade.percent}% (${grade.letter}) so far${done}`);
+    const final = document.createElement("p");
+    final.className = "grades-final";
+    final.textContent = grade.weighted && grade.doneWeight >= 100 ? `Final grade: ${grade.letter}` : `Final grade if you keep this up: ${grade.letter}`;
+    item.append(line, final);
+    list.append(item);
+  }
+  box.append(list);
+  return box;
+}
+
 // Get ahead: one click adds suggested steps to the week's exams and projects that don't have any yet,
 // spread from today (or their Start by day) to the day before, so the work starts early. With Undo.
 function renderGetAhead(week) {
@@ -1523,7 +1563,7 @@ function renderSemester(todayKey) {
     });
     return row;
   });
-  semesterContainer.replaceChildren(countdown, summary, ...rows);
+  semesterContainer.replaceChildren(renderGrades(), countdown, summary, ...rows);
 }
 
 // Switching shows one part and hides the other; style.css hides the calendar's controls too.
@@ -3467,6 +3507,7 @@ function openEditDialog(task, { showSteps = false } = {}) {
   notesInput.value = task.notes ?? "";
   renderNotesLinks();
   weightInput.value = task.weight ?? "";
+  scoreInput.value = task.score ?? "";
   groupSection.open = false;
   groupMessage.textContent = "";
   renderGroupOptions(task.groupId);
@@ -3735,6 +3776,7 @@ form.addEventListener("submit", (event) => {
     steps: formSteps,
     notes: notesInput.value,
     weight: weightInput.value,
+    score: scoreInput.value,
   };
   const error = validateTask(input);
   if (error) {

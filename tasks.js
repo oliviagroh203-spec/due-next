@@ -141,7 +141,7 @@ function describeDueDay(task, todayKey) {
 }
 
 // Returns an error message for bad input, or null if the task can be created.
-export function validateTask({ name, due, time, notes, weight }) {
+export function validateTask({ name, due, time, notes, weight, score }) {
   if (!name || !name.trim()) return "Give the task a name.";
   if (name.trim().length > 120) return "Keep the name under 120 characters.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due ?? "")) return "Pick a due date.";
@@ -150,6 +150,9 @@ export function validateTask({ name, due, time, notes, weight }) {
   if ((notes ?? "").trim().length > NOTES_LIMIT) return "Keep notes under 1,000 characters.";
   if (weight !== undefined && weight !== null && weight !== "" && cleanWeight(weight) === null) {
     return "Worth should be a percent from 1 to 100.";
+  }
+  if (score !== undefined && score !== null && score !== "" && cleanScore(score) === null) {
+    return "Score should be a percent from 0 to 150.";
   }
   return null;
 }
@@ -161,6 +164,51 @@ export function cleanWeight(value) {
   const percent = Number(value);
   if (!Number.isFinite(percent) || percent < 1 || percent > 100) return null;
   return Math.round(percent);
+}
+
+// The score you got, as a percent from 0 to 150 (extra credit can go over 100), to one decimal, or
+// null if not given.
+export function cleanScore(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const percent = Number(value);
+  if (!Number.isFinite(percent) || percent < 0 || percent > 150) return null;
+  return Math.round(percent * 10) / 10;
+}
+
+// The usual letter scale: 93 and up is an A, 90 an A-, 87 a B+, and so on down to 60 for a D-.
+const LETTER_GRADES = [
+  [93, "A"], [90, "A-"], [87, "B+"], [83, "B"], [80, "B-"], [77, "C+"],
+  [73, "C"], [70, "C-"], [67, "D+"], [63, "D"], [60, "D-"],
+];
+
+export function letterGrade(percent) {
+  return LETTER_GRADES.find(([lowest]) => percent >= lowest)?.[1] ?? "F";
+}
+
+// Each class's grade so far, from the tasks with a score: weighted by grade weight when the class has
+// any (unweighted scores are left out then), else every score counts the same. Only tasks with a
+// class name count. Returns [{ course, percent (one decimal), letter, scored, weighted, doneWeight }]
+// sorted by class name; doneWeight is how much of the grade the scored work adds up to (weighted only).
+export function classGrades(tasks) {
+  const byCourse = new Map();
+  for (const task of tasks) {
+    const course = (task.course ?? "").trim();
+    if (!course || cleanScore(task.score) === null) continue;
+    if (!byCourse.has(course)) byCourse.set(course, []);
+    byCourse.get(course).push(task);
+  }
+  return [...byCourse.entries()]
+    .map(([course, scored]) => {
+      const weightedTasks = scored.filter((task) => task.weight);
+      const weighted = weightedTasks.length > 0;
+      const counted = weighted ? weightedTasks : scored;
+      const weightOf = (task) => (weighted ? task.weight : 1);
+      const total = counted.reduce((sum, task) => sum + weightOf(task), 0);
+      const points = counted.reduce((sum, task) => sum + task.score * weightOf(task), 0);
+      const percent = Math.round((points / total) * 10) / 10;
+      return { course, percent, letter: letterGrade(percent), scored: counted.length, weighted, doneWeight: weighted ? Math.min(total, 100) : 0 };
+    })
+    .sort((a, b) => a.course.localeCompare(b.course));
 }
 
 // Heavier first; tasks without a weight keep their order after the ones with one at the same spot.
@@ -205,6 +253,7 @@ export function createTask({
   notes = "",
   pinned = false,
   weight = null,
+  score = null,
 }) {
   return {
     id: crypto.randomUUID(),
@@ -221,6 +270,7 @@ export function createTask({
     notes: (notes ?? "").trim().slice(0, NOTES_LIMIT),
     pinned: pinned === true,
     weight: cleanWeight(weight),
+    score: cleanScore(score),
   };
 }
 
@@ -1987,7 +2037,7 @@ export function createRepeatingTasks(input, repeat) {
   if (repeat.repeats === "none") return [createTask(input)];
   const seriesId = crypto.randomUUID();
   // Steps belong to one due date, so only the first copy gets them.
-  return repeatDates(input.due, repeat).map((due, index) => ({ ...createTask({ ...input, due, steps: index === 0 ? input.steps : [] }), seriesId }));
+  return repeatDates(input.due, repeat).map((due, index) => ({ ...createTask({ ...input, due, steps: index === 0 ? input.steps : [], score: index === 0 ? input.score : null }), seriesId }));
 }
 
 // Reminder choices: set times before the due time, plus an optional repeating schedule.
@@ -2239,6 +2289,7 @@ function isTask(value) {
     (value.notes === undefined || typeof value.notes === "string") &&
     (value.pinned === undefined || typeof value.pinned === "boolean") &&
     (value.weight === undefined || value.weight === null || typeof value.weight === "number") &&
+    (value.score === undefined || value.score === null || typeof value.score === "number") &&
     (value.seriesId === undefined || typeof value.seriesId === "string") &&
     (value.canvasId === undefined || typeof value.canvasId === "string") &&
     (value.importedOn === undefined || typeof value.importedOn === "string") &&
@@ -2258,7 +2309,7 @@ export function loadTasks(storage) {
   // Tasks saved before reminders existed have none.
   return parsed
     .filter(isTask)
-    .map((task) => ({ ...task, time: task.time ?? "", ...cleanReminders(task), estimateMinutes: task.estimateMinutes ?? 0, groupId: task.groupId ?? "", customColor: task.customColor ?? null, steps: cleanSteps(task.steps), notes: task.notes ?? "", pinned: task.pinned === true, weight: cleanWeight(task.weight) }));
+    .map((task) => ({ ...task, time: task.time ?? "", ...cleanReminders(task), estimateMinutes: task.estimateMinutes ?? 0, groupId: task.groupId ?? "", customColor: task.customColor ?? null, steps: cleanSteps(task.steps), notes: task.notes ?? "", pinned: task.pinned === true, weight: cleanWeight(task.weight), score: cleanScore(task.score) }));
 }
 
 export function saveTasks(storage, tasks) {

@@ -4387,6 +4387,53 @@ body[data-mode="semester"] :is(#go-to-today, #previous-period, #next-period, #pe
   color: var(--muted);
 }
 
+.weight-row {
+  gap: 8px 20px;
+}
+
+.weight-pair {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* Semester: grades so far in each class. */
+.grades-card {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+}
+
+.grades-card h3 {
+  margin: 0 0 6px;
+  font-family: var(--heading-font);
+  font-size: 1.05rem;
+}
+
+.grades-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grades-line,
+.grades-final,
+.grades-empty {
+  margin: 0;
+}
+
+.grades-final,
+.grades-empty {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .chip-weight {
   align-self: flex-start;
   padding: 0 6px;

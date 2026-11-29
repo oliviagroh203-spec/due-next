@@ -55,6 +55,9 @@
         parseActivityPlan,
         planSessions,
         planStudySessions,
+        classGrades,
+        letterGrade,
+        cleanScore,
         examsToStudyFor,
         withoutBlocks,
         sessionMinutes,
@@ -209,6 +212,7 @@
         notes: "",
         pinned: false,
         weight: null,
+        score: null,
       });
 
       test("tasks are sorted into overdue, today, this week, later, and done", () => {
@@ -673,6 +677,32 @@
         assertEqual(pushed.sessions.map(({ start }) => clock(start)), ["20:15"]);
         assertEqual(understandMessage("plan study time", [], new Date("2026-11-28T10:00")).type, "planStudy");
         assertEqual(understandMessage("plan my day", [], new Date("2026-11-28T10:00")).type, "plan");
+      });
+
+      test("scores add up to a grade in each class, weighted by how much each is worth", () => {
+        const graded = (name, course, weight, score) => ({ ...task(name, today), course, weight, score });
+        const grades = classGrades([
+          graded("Exam 1", "MATH 220", 25, 80),
+          graded("HW 1", "MATH 220", 5, 100),
+          graded("Quiz 1", "MATH 220", null, 50), // left out: this class has weights
+          graded("Exam 2", "MATH 220", 25, null), // no score yet
+          graded("Essay", "RHET 105", null, 90),
+          graded("Draft", "RHET 105", null, 80),
+          graded("No class", "", null, 100),
+        ]);
+        // MATH 220: (80*25 + 100*5) / 30 = 83.3, a B, with 30% of the grade done.
+        assertEqual(grades, [
+          { course: "MATH 220", percent: 83.3, letter: "B", scored: 2, weighted: true, doneWeight: 30 },
+          { course: "RHET 105", percent: 85, letter: "B", scored: 2, weighted: false, doneWeight: 0 },
+        ]);
+        assertEqual(classGrades([]), []);
+        assertEqual([93, 92.9, 87, 59.9].map(letterGrade), ["A", "A-", "B+", "F"]);
+        assertEqual([cleanScore(""), cleanScore("105"), cleanScore(-1), cleanScore(151)], [null, 105, null, null]);
+        assertEqual(validateTask({ name: "Exam", due: today, score: "200" }), "Score should be a percent from 0 to 150.");
+        // A score survives saving and loading.
+        const storage = new MemoryStorage();
+        storage.setItem(STORAGE_KEY, JSON.stringify([graded("Exam 1", "MATH 220", 25, 80)]));
+        assertEqual(loadTasks(storage)[0].score, 80);
       });
 
       test("only the first copy of a repeating task gets its steps", () => {
@@ -1177,6 +1207,7 @@
           notes: "",
           pinned: false,
           weight: null,
+          score: null,
         });
         // A change that doesn't mention steps keeps them; one that does replaces them.
         const withSteps = { ...original, steps: [{ id: "s", name: "Outline", date: "2026-10-27", done: true }] };
