@@ -211,6 +211,50 @@ export function classGrades(tasks) {
     .sort((a, b) => a.course.localeCompare(b.course));
 }
 
+// The grade you're aiming for in each class (Semester → Grades), as { course: letter }.
+export const GRADE_GOALS_KEY = "due-grade-goals";
+export const GRADE_GOAL_LETTERS = LETTER_GRADES.map(([, letter]) => letter);
+
+// The lowest percent that earns this letter (93 for an A), or null for an unknown letter.
+export function gradeFloor(letter) {
+  return LETTER_GRADES.find(([, name]) => name === letter)?.[0] ?? null;
+}
+
+// What you need on a class's final to finish with `goal` (a letter). The final is its latest
+// unscored task with "final" in the name and a grade weight (not a final project or paper).
+// Other weighted work without a score yet is assumed to go like your average so far.
+// Returns null when there's no such final, or other work is left but nothing is scored yet; else
+// { final (the task), needed (a whole percent, rounded up), restAssumed (true if other work was
+// assumed), floor (the goal's lowest percent) }.
+export function finalScoreNeeded(classTasks, goal) {
+  const floor = gradeFloor(goal);
+  if (floor === null) return null;
+  const weighted = classTasks.filter((task) => task.weight);
+  const unscored = weighted.filter((task) => cleanScore(task.score) === null);
+  const finals = unscored.filter((task) => FINAL_EXAM_WORDS.test(task.name) && !NOT_AN_EXAM.test(task.name));
+  if (finals.length === 0) return null;
+  const final = finals.reduce((latest, task) => (task.due > latest.due ? task : latest));
+  const scored = weighted.filter((task) => cleanScore(task.score) !== null);
+  const scoredWeight = scored.reduce((sum, task) => sum + task.weight, 0);
+  const points = scored.reduce((sum, task) => sum + task.score * task.weight, 0);
+  const restWeight = unscored.filter((task) => task !== final).reduce((sum, task) => sum + task.weight, 0);
+  if (restWeight > 0 && scoredWeight === 0) return null;
+  const average = scoredWeight > 0 ? points / scoredWeight : 0;
+  const total = scoredWeight + restWeight + final.weight;
+  // A hair under, so floating-point dust (73.00000001) doesn't round up a whole point.
+  const needed = Math.ceil((floor * total - points - average * restWeight) / final.weight - 1e-9);
+  return { final, needed, restAssumed: restWeight > 0, floor };
+}
+
+// The line under a class's grade: "You need 74% on Final Exam (worth 25%)", or what happens at the ends.
+export function describeFinalNeeded({ final, needed, restAssumed }, goal) {
+  const rest = restAssumed ? ", if the rest goes like your average so far" : "";
+  const aGoal = `${/^[AF]/.test(goal) ? "an" : "a"} ${goal}`;
+  if (needed <= 0) return `You'll get at least ${aGoal} even with a 0 on ${final.name}${rest}.`;
+  if (needed > 100) return `Even 100% on ${final.name} won't quite get ${aGoal} (you'd need ${needed}%)${rest}.`;
+  return `You need ${needed}% on ${final.name} (worth ${final.weight}%)${rest}.`;
+}
+
 // Heavier first; tasks without a weight keep their order after the ones with one at the same spot.
 export function compareWeight(a, b) {
   return (b.weight ?? 0) - (a.weight ?? 0);
@@ -2535,6 +2579,7 @@ export const SYNCED_KEYS = [
   HOLIDAYS_KEY,
   DARK_KEY,
   FINALS_KEY,
+  GRADE_GOALS_KEY,
   "due-celebrate",
   "due-theme",
   "due-background",

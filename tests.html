@@ -56,6 +56,9 @@
         planSessions,
         planStudySessions,
         classGrades,
+        finalScoreNeeded,
+        describeFinalNeeded,
+        gradeFloor,
         letterGrade,
         cleanScore,
         examsToStudyFor,
@@ -703,6 +706,28 @@
         const storage = new MemoryStorage();
         storage.setItem(STORAGE_KEY, JSON.stringify([graded("Exam 1", "MATH 220", 25, 80)]));
         assertEqual(loadTasks(storage)[0].score, 80);
+      });
+
+      test("works out what you need on the final for the grade you want", () => {
+        const graded = (name, weight, score, due = today) => ({ ...task(name, due), course: "MATH 220", weight, score });
+        const exams = [graded("Exam 1", 25, 80), graded("Exam 2", 25, 90), graded("HW", 20, 100)];
+        const final = graded("Final Exam", 30, null, "2026-12-14");
+        // So far: (2000 + 2250 + 2000) / 70 = 89.3. For a B (83): 83*100 - 6250 = 2050, / 30 = 68.3, so 69.
+        assertEqual(finalScoreNeeded([...exams, final], "B").needed, 69);
+        assertEqual(finalScoreNeeded([...exams, final], "B").restAssumed, false);
+        assertEqual(describeFinalNeeded(finalScoreNeeded([...exams, final], "B"), "B"), "You need 69% on Final Exam (worth 30%).");
+        // An A (93) needs 101.7: out of reach. A D- (60) is safe even with a 0.
+        assertEqual(describeFinalNeeded(finalScoreNeeded([...exams, final], "A"), "A"), "Even 100% on Final Exam won't quite get an A (you'd need 102%).");
+        assertEqual(describeFinalNeeded(finalScoreNeeded([...exams, final], "D-"), "D-"), "You'll get at least a D- even with a 0 on Final Exam.");
+        // Unscored work before the final is assumed to go like the average so far.
+        const withQuiz = [graded("Exam 1", 25, 80), graded("Exam 2", 25, null), final];
+        // 83*80 = 6640; 80*25 = 2000; 80*25 (assumed) = 2000; (6640 - 4000) / 30 = 88.
+        assertEqual(finalScoreNeeded(withQuiz, "B"), { final, needed: 88, restAssumed: true, floor: 83 });
+        // No final with a weight, a final project, or nothing scored yet with other work left: no line.
+        assertEqual(finalScoreNeeded(exams, "B"), null);
+        assertEqual(finalScoreNeeded([...exams, graded("Final project", 30, null)], "B"), null);
+        assertEqual(finalScoreNeeded([graded("Exam 1", 25, null), final], "B"), null);
+        assertEqual([gradeFloor("A"), gradeFloor("B+"), gradeFloor("Z")], [93, 87, null]);
       });
 
       test("only the first copy of a repeating task gets its steps", () => {

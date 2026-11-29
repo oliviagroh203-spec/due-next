@@ -94,6 +94,11 @@ import {
   guessCourse,
   gradeWeights,
   classGrades,
+  cleanScore,
+  describeFinalNeeded,
+  finalScoreNeeded,
+  GRADE_GOAL_LETTERS,
+  GRADE_GOALS_KEY,
   parseGradeBreakdown,
   markPastAsDone,
   newCanvasEvents,
@@ -1414,6 +1419,125 @@ function renderFinalsCountdown(weeks, todayKey) {
   return box;
 }
 
+// The grade aimed for in each class, as { course: letter } (missing means the grade you have now).
+function gradeGoals() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GRADE_GOALS_KEY) ?? "{}");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveGradeGoal(course, letter) {
+  try {
+    localStorage.setItem(GRADE_GOALS_KEY, JSON.stringify({ ...gradeGoals(), [course]: letter }));
+  } catch {
+    // It just won't be remembered.
+  }
+}
+
+// "Goal [B ▾] You need 74% on Final Exam (worth 25%).", or nothing when the class has no final with
+// a weight.
+function renderFinalNeeded(grade, classTasks) {
+  const goals = gradeGoals();
+  const goal = GRADE_GOAL_LETTERS.includes(goals[grade.course]) ? goals[grade.course] : grade.letter === "F" ? "D-" : grade.letter;
+  const result = finalScoreNeeded(classTasks, goal);
+  if (!result) return null;
+  const line = document.createElement("p");
+  line.className = "grades-goal";
+  const label = document.createElement("label");
+  label.textContent = "Goal ";
+  const select = document.createElement("select");
+  select.className = "grades-goal-select";
+  select.setAttribute("aria-label", `Grade you want in ${grade.course}`);
+  select.append(...GRADE_GOAL_LETTERS.map((letter) => new Option(letter, letter, false, letter === goal)));
+  select.addEventListener("change", () => {
+    saveGradeGoal(grade.course, select.value);
+    render();
+  });
+  label.append(select);
+  const text = document.createElement("span");
+  text.textContent = describeFinalNeeded(result, goal);
+  line.append(label, text);
+  return line;
+}
+
+// "Add a score: [MATH 220 – Exam 1 (Nov 20) ▾] [92] % Save", right in the Grades card (where Olivia
+// first tried to type one). Past and checked-off work comes first, most recent first, then what's
+// coming up; picking one shows the score it already has.
+function renderAddScore(classTasks) {
+  const todayKey = toDateKey(new Date());
+  const isPast = (task) => task.done || task.due <= todayKey;
+  const past = classTasks.filter(isPast).sort((a, b) => b.due.localeCompare(a.due));
+  const upcoming = classTasks.filter((task) => !isPast(task)).sort((a, b) => a.due.localeCompare(b.due));
+  const form = document.createElement("form");
+  form.className = "grades-add";
+  form.noValidate = true;
+  const label = document.createElement("label");
+  label.className = "grades-add-label";
+  label.htmlFor = "grades-add-task";
+  label.textContent = "Add a score";
+  const select = document.createElement("select");
+  select.id = "grades-add-task";
+  select.className = "grades-goal-select grades-add-task";
+  const day = (task) => formatDay(task.due, { month: "short", day: "numeric" });
+  select.append(
+    ...[...past, ...upcoming].map((task) => {
+      const scored = cleanScore(task.score) === null ? "" : ` · ${task.score}%`;
+      return new Option(`${task.course.trim()} – ${task.name} (${day(task)})${scored}`, task.id);
+    }),
+  );
+  const score = document.createElement("input");
+  score.type = "number";
+  score.min = "0";
+  score.max = "150";
+  score.step = "0.1";
+  score.inputMode = "decimal";
+  score.placeholder = "—";
+  score.className = "weight-input";
+  score.setAttribute("aria-label", "Score you got, in percent");
+  const percent = document.createElement("span");
+  percent.className = "weight-hint";
+  percent.textContent = "%";
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.className = "primary-button grades-add-save";
+  save.textContent = "Save";
+  const message = document.createElement("p");
+  message.className = "grades-add-message";
+  message.setAttribute("role", "alert");
+  const chosenTask = () => tasks.find((task) => task.id === select.value);
+  const showScore = () => {
+    score.value = chosenTask()?.score ?? "";
+    message.textContent = "";
+  };
+  select.addEventListener("change", showScore);
+  showScore();
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const task = chosenTask();
+    const value = cleanScore(score.value);
+    if (!task) return;
+    if (score.value.trim() === "" || value === null) {
+      message.textContent = "Type a score from 0 to 150.";
+      score.focus();
+      return;
+    }
+    task.score = value;
+    persist();
+    render();
+    showToast(`Saved ${value}% for “${task.name}”.`);
+  });
+  form.append(label, select, score, percent, save, message);
+  return form;
+}
+
+// While someone is typing a score in the card, the once-a-minute redraw waits, so it isn't wiped.
+function typingAScore() {
+  return Boolean(document.activeElement?.closest?.(".grades-add"));
+}
+
 // Grades so far, one line per class with a score: "MATH 220: 88% (B+) so far · 35% of the grade
 // done", then "Final grade if you keep this up: B+". Scores are typed in the task form.
 function renderGrades() {
@@ -1424,12 +1548,15 @@ function renderGrades() {
   title.id = "grades-title";
   title.textContent = "Grades";
   box.append(title);
-  const grades = classGrades(calendarTasks());
+  const shown = calendarTasks();
+  const withClass = shown.filter((task) => (task.course ?? "").trim());
+  const grades = classGrades(shown);
   if (grades.length === 0) {
     const empty = document.createElement("p");
     empty.className = "grades-empty";
-    empty.textContent = "Type the score you got in a task's Score box (click its name) to see your grade in that class here.";
+    empty.textContent = withClass.length > 0 ? "Add a score below to see your grade in that class." : "Give your tasks a class (like MATH 220) to track your grades here.";
     box.append(empty);
+    if (withClass.length > 0) box.append(renderAddScore(withClass));
     return box;
   }
   const list = document.createElement("ul");
@@ -1446,9 +1573,11 @@ function renderGrades() {
     final.className = "grades-final";
     final.textContent = grade.weighted && grade.doneWeight >= 100 ? `Final grade: ${grade.letter}` : `Final grade if you keep this up: ${grade.letter}`;
     item.append(line, final);
+    const goalLine = renderFinalNeeded(grade, shown.filter((task) => (task.course ?? "").trim() === grade.course));
+    if (goalLine) item.append(goalLine);
     list.append(item);
   }
-  box.append(list);
+  box.append(list, renderAddScore(withClass));
   return box;
 }
 
@@ -6339,7 +6468,9 @@ function showOpeningCard() {
 if (missedDialog.open) missedDialog.addEventListener("close", showOpeningCard, { once: true });
 else showOpeningCard();
 // Re-render each minute so tasks move to Overdue when their time passes.
-setInterval(render, 60_000);
+setInterval(() => {
+  if (!typingAScore()) render();
+}, 60_000);
 setInterval(checkReminders, 20_000);
 
 // Back to the top: a round button in the bottom left corner once the top bar (Today, the arrows,
