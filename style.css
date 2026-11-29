@@ -5100,3 +5100,19 @@ h1 {
     flex-basis: 100%;
   }
 }
+
+/* Phones: the calendar comes first when the app opens. Today and Start by sit below it, and the
+   notification banner stays hidden (iPhones don't show website reminders, so it can't be fixed). */
+@media (max-width: 520px) {
+  .side-panels {
+    order: 1;
+  }
+
+  body.day-mode .workspace {
+    grid-template-rows: auto auto;
+  }
+
+  #notify-banner {
+    display: none;
+  }
+}
