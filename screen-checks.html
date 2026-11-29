@@ -33,7 +33,7 @@
     <ul id="results"></ul>
     <iframe id="app" title="Due Next on pretend data"></iframe>
     <script type="module">
-      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1795923272";
+      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1795924077";
 
       // The pretend data: one task and one event next Wednesday, so nothing is ever in the past.
       const today = toDateKey(new Date());
@@ -293,6 +293,11 @@
         dialog.close();
         viewSelect.value = "week";
         viewSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+
+      check("The Overdue row shows only when something is overdue", async () => {
+        // The pretend task is due next week, so nothing is overdue.
+        assertEqual(page().getElementById("overdue").hidden, true);
       });
 
       check("Typing a score in the Grades card saves it and shows the class grade", async () => {
