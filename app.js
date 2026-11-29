@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js";
+} from "./account.js?v=1795914611";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js";
+} from "./google-calendar.js?v=1795914611";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795914611";
 import {
   addDays,
   addMonths,
@@ -193,7 +193,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js";
+} from "./tasks.js?v=1795914611";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
