@@ -2655,6 +2655,8 @@ function loadViewSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(VIEW_SETTINGS_KEY) ?? "{}");
     if (["day", "week", "month", "agenda"].includes(saved.view)) view = saved.view;
+    // A phone that hasn't picked a view starts on Agenda: a week's seven columns don't fit its screen.
+    else if (window.matchMedia("(max-width: 520px)").matches) view = "agenda";
     if (saved.dayLayout === "timeline" || saved.dayLayout === "list") dayLayout = saved.dayLayout;
   } catch {
     // A missing or unreadable preference just means the defaults.
@@ -5950,6 +5952,8 @@ function showSettingsSection(section) {
     row.setAttribute("aria-current", String(row.dataset.settingsSection === section));
   }
   for (const page of settingsPages) page.hidden = page.dataset.settingsPage !== section;
+  // On a phone the names scroll sideways; keep the chosen one in sight.
+  settingsRows.find((row) => row.dataset.settingsSection === section)?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 for (const row of settingsRows) {

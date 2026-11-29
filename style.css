@@ -2906,18 +2906,22 @@ html[data-background] body {
 }
 
 @media (max-width: 520px) {
+  /* minmax(0, 1fr): the row of section names scrolls sideways instead of making every page wider
+     than a phone screen. */
   .settings-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
 
   .settings-list {
     flex-direction: row;
     border-right: none;
+    overflow-x: auto;
   }
 
   .settings-row {
-    flex: 1;
+    flex: 0 0 auto;
+    white-space: nowrap;
     text-align: center;
     border-left: none;
     border-bottom: 3px solid transparent;
@@ -2925,6 +2929,37 @@ html[data-background] body {
 
   .settings-row[aria-current="true"] {
     border-bottom-color: var(--accent);
+  }
+}
+
+/* Phones: the top buttons share one row, and the date arrows fit on one line with the date below. */
+@media (max-width: 520px) {
+  .top-right {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .top-right .quiet-button,
+  .top-right .primary-button {
+    padding-inline: 10px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .calendar-toolbar .period-nav {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .calendar-toolbar .period-nav .quiet-button,
+  .calendar-toolbar .period-arrow {
+    padding-inline: 6px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .period-label {
+    flex-basis: 100%;
   }
 }
 
