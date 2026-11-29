@@ -2932,37 +2932,6 @@ html[data-background] body {
   }
 }
 
-/* Phones: the top buttons share one row, and the date arrows fit on one line with the date below. */
-@media (max-width: 520px) {
-  .top-right {
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  .top-right .quiet-button,
-  .top-right .primary-button {
-    padding-inline: 10px;
-    font-size: 0.9rem;
-    white-space: nowrap;
-  }
-
-  .calendar-toolbar .period-nav {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .calendar-toolbar .period-nav .quiet-button,
-  .calendar-toolbar .period-arrow {
-    padding-inline: 6px;
-    font-size: 0.9rem;
-    white-space: nowrap;
-  }
-
-  .period-label {
-    flex-basis: 100%;
-  }
-}
-
 /* Sign-in screen: covers the page until you're signed in and your tasks are loaded. */
 
 body.signed-out main,
@@ -3248,6 +3217,7 @@ body:not(.signed-out) .auth-screen {
 /* Week: an hour grid with a column per day. It scrolls sideways on narrow screens. */
 
 .week-grid {
+  --week-label-width: 56px;
   max-height: 72vh;
   overflow: auto;
   border: 1px solid var(--line);
@@ -3263,7 +3233,7 @@ body:not(.signed-out) .auth-screen {
 .week-head,
 .week-row {
   display: grid;
-  grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+  grid-template-columns: var(--week-label-width) repeat(7, minmax(0, 1fr));
 }
 
 .week-head {
@@ -4857,5 +4827,106 @@ h1 {
   .primary-button:hover,
   .period-arrow:hover {
     transform: none;
+  }
+}
+
+/* Phones: the top buttons share one row, and the date arrows fit on one line with the date below. */
+@media (max-width: 520px) {
+  .top-right {
+    gap: 6px;
+  }
+
+  /* ↻ Update Google gets its own line under the four buttons, so the row never pushes the page
+     wider than the phone (that made Safari zoom the whole app out). */
+  .top-right .google-update {
+    order: 1;
+  }
+
+  .top-right .quiet-button,
+  .top-right .primary-button {
+    padding-inline: 10px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .calendar-toolbar .period-nav {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .calendar-toolbar .period-nav .quiet-button,
+  .calendar-toolbar .period-arrow {
+    padding-inline: 6px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .period-label {
+    flex-basis: 100%;
+  }
+}
+
+/* Phones: the whole week fits the screen, like a phone calendar's week view. Columns are narrow,
+   so names end in "…"; tapping a day's name opens that day with everything spelled out. */
+@media (max-width: 520px) {
+  .week-grid {
+    --week-label-width: 32px;
+  }
+
+  .week-inner {
+    min-width: 0;
+  }
+
+  .week-label {
+    padding: 4px 2px 0 0;
+    font-size: 0.55rem;
+    white-space: nowrap;
+  }
+
+  .week-day-head {
+    padding: 6px 0;
+  }
+
+  .week-day-head .weekday {
+    font-size: 0.6rem;
+  }
+
+  .week-day-head .date-number {
+    font-size: 0.95rem;
+  }
+
+  .week-cell {
+    padding: 1px;
+  }
+
+  .week-events .timeline-event {
+    padding: 1px 2px;
+    font-size: 0.6rem;
+    border-left-width: 2px;
+  }
+
+  .week-events .google-event-time {
+    display: none;
+  }
+
+  /* Names wrap down the block instead of being cut after a few letters. */
+  .week-events .google-event-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+
+  .week-task {
+    padding: 0 1px;
+  }
+
+  .week-task .chip-check,
+  .week-cell .chip-check {
+    display: none;
+  }
+
+  .week-task .chip-name,
+  .week-cell .chip-name {
+    font-size: 0.6rem;
   }
 }

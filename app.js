@@ -1017,7 +1017,8 @@ function renderMonthChip(task) {
 
 // Week: an hour-by-hour grid with a column per day. Tasks sit in the hour they're due, and Google
 // events stretch from their start to their end, side by side when they overlap.
-const WEEK_LABEL_WIDTH = "56px";
+// The hour labels' column: 56px, narrower on a phone (set in style.css) so all seven days fit.
+const WEEK_LABEL_WIDTH = "var(--week-label-width)";
 // Where a spot across the 7 day columns sits (0 is the start of the first day, 1 the end of the last).
 const weekColumnLeft = (fraction) => `calc(${WEEK_LABEL_WIDTH} + (100% - ${WEEK_LABEL_WIDTH}) * ${fraction})`;
 
@@ -2655,8 +2656,6 @@ function loadViewSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(VIEW_SETTINGS_KEY) ?? "{}");
     if (["day", "week", "month", "agenda"].includes(saved.view)) view = saved.view;
-    // A phone that hasn't picked a view starts on Agenda: a week's seven columns don't fit its screen.
-    else if (window.matchMedia("(max-width: 520px)").matches) view = "agenda";
     if (saved.dayLayout === "timeline" || saved.dayLayout === "list") dayLayout = saved.dayLayout;
   } catch {
     // A missing or unreadable preference just means the defaults.
