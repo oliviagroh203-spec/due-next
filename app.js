@@ -5881,6 +5881,31 @@ function renderProgress() {
       ? "No Lock in sessions yet this week. Click Lock in to start one."
       : `You stayed on the page in ${week.stayedCount} of ${week.sessionCount} ${week.sessionCount === 1 ? "session" : "sessions"}.`;
 
+  // One bar a day, Sunday to Saturday: today in the accent color, days still to come faint.
+  const busiestDay = Math.max(1, ...week.days.map((day) => day.minutes));
+  document.getElementById("week-days").replaceChildren(
+    ...week.days.map(({ date, minutes }) => {
+      const item = document.createElement("li");
+      item.className = `focus-day${date === todayKey ? " is-today" : ""}${date > todayKey ? " is-ahead" : ""}`;
+      const dayName = formatDay(date, { weekday: "long" });
+      item.setAttribute("aria-label", `${dayName}: ${minutes ? formatDuration(minutes) : "no time"} locked in`);
+      const track = document.createElement("span");
+      track.className = "focus-day-track";
+      const fill = document.createElement("span");
+      fill.className = "focus-day-fill";
+      fill.style.height = `${(minutes / busiestDay) * 100}%`;
+      track.append(fill);
+      const letter = document.createElement("span");
+      letter.className = "focus-day-letter";
+      letter.textContent = dayName.charAt(0);
+      const time = document.createElement("span");
+      time.className = "focus-day-time";
+      time.textContent = minutes ? formatDuration(minutes) : "";
+      item.append(track, letter, time);
+      return item;
+    }),
+  );
+
   const most = week.byLabel[0]?.minutes ?? 1;
   document.getElementById("week-bars").replaceChildren(
     ...week.byLabel.map(({ label, color, minutes }) => {

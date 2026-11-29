@@ -1729,7 +1729,8 @@ export function streakInfo(progress, todayKey) {
   return { current, longest, activeToday };
 }
 
-// This week's numbers (Sunday to Saturday), with time per class or group, most time first.
+// This week's numbers (Sunday to Saturday), with time per class or group, most time first, and
+// time on each day (days: 7 of { date, minutes }).
 export function weekProgress(progress, todayKey) {
   const weekStart = startOfWeek(todayKey);
   const inWeek = (date) => date >= weekStart && date <= todayKey;
@@ -1746,6 +1747,10 @@ export function weekProgress(progress, todayKey) {
     sessionCount: sessions.length,
     stayedCount: sessions.filter((session) => session.leaves === 0).length,
     byLabel: [...byLabel.values()].sort((a, b) => b.minutes - a.minutes),
+    days: weekDays(weekStart).map((date) => ({
+      date,
+      minutes: sessions.filter((session) => session.date === date).reduce((total, session) => total + session.minutes, 0),
+    })),
   };
 }
 

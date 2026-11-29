@@ -4474,6 +4474,67 @@ body[data-mode="semester"] :is(#go-to-today, #previous-period, #next-period, #pe
   display: none;
 }
 
+/* Progress: Lock in time on each day this week. */
+.focus-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.focus-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.focus-day-track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 28px;
+  height: 64px;
+  background: var(--subtle);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.focus-day-fill {
+  width: 100%;
+  min-height: 0;
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  border-radius: 6px 6px 0 0;
+}
+
+.focus-day.is-today .focus-day-fill {
+  background: var(--accent);
+}
+
+.focus-day.is-today .focus-day-letter {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.focus-day.is-ahead {
+  opacity: 0.45;
+}
+
+.focus-day-letter {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.focus-day-time {
+  min-height: 1.1em;
+  font-size: 0.7rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 /* Settings → Grading scale: a small box per letter. */
 .grade-scale-boxes {
   display: grid;
