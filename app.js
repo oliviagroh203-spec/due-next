@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795919791";
+} from "./account.js?v=1795920089";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795919791";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795919791";
+} from "./google-calendar.js?v=1795920089";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795920089";
 import {
   addDays,
   addMonths,
@@ -193,7 +193,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795919791";
+} from "./tasks.js?v=1795920089";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -5883,6 +5883,13 @@ try {
 // Phones: the chat covers the screen, sized to the part the keyboard leaves visible, and the page
 // behind is held still (iPhones otherwise scroll it under the chat).
 const PHONE_SCREEN = window.matchMedia("(max-width: 520px)");
+
+// Phones have no Ctrl key, so the search box just says "Search" there.
+function labelSearchForScreen() {
+  searchInput.placeholder = PHONE_SCREEN.matches ? "Search" : "Search (Ctrl+/)";
+}
+labelSearchForScreen();
+PHONE_SCREEN.addEventListener("change", labelSearchForScreen);
 let pageScrollBeforeChat = 0;
 
 function fitChatToScreen() {
