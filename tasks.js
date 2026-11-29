@@ -175,21 +175,49 @@ export function cleanScore(value) {
   return Math.round(percent * 10) / 10;
 }
 
-// The usual letter scale: 93 and up is an A, 90 an A-, 87 a B+, and so on down to 60 for a D-.
-const LETTER_GRADES = [
-  [93, "A"], [90, "A-"], [87, "B+"], [83, "B"], [80, "B-"], [77, "C+"],
-  [73, "C"], [70, "C-"], [67, "D+"], [63, "D"], [60, "D-"],
-];
+// A grading scale is { letter: lowest percent, or null when the school doesn't use that letter }.
+// The usual one: 93 and up is an A, 90 an A-, 87 a B+, and so on down to 60 for a D-; no A+.
+// Settings → Grading scale changes it to a school's own cutoffs.
+export const GRADE_SCALE_KEY = "due-grade-scale";
+export const SCALE_LETTERS = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-"];
+export const USUAL_GRADE_SCALE = { "A+": null, A: 93, "A-": 90, "B+": 87, B: 83, "B-": 80, "C+": 77, C: 73, "C-": 70, "D+": 67, D: 63, "D-": 60 };
 
-export function letterGrade(percent) {
-  return LETTER_GRADES.find(([lowest]) => percent >= lowest)?.[1] ?? "F";
+// Why a scale can't be used, or null when it's fine: each cutoff is a number from 0 to 100, at least
+// one letter is used, and higher letters need higher cutoffs.
+export function gradeScaleError(scale) {
+  const used = SCALE_LETTERS.filter((letter) => scale?.[letter] !== null && scale?.[letter] !== undefined);
+  if (used.length === 0) return "Fill in at least one letter.";
+  for (const letter of used) {
+    const value = scale[letter];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 100) return `${letter} should be a percent from 0 to 100.`;
+  }
+  for (let index = 1; index < used.length; index += 1) {
+    if (scale[used[index]] >= scale[used[index - 1]]) return `${used[index - 1]} needs a higher cutoff than ${used[index]}.`;
+  }
+  return null;
+}
+
+// A saved scale if it's usable, else the usual one.
+export function cleanGradeScale(scale) {
+  if (!scale || typeof scale !== "object") return { ...USUAL_GRADE_SCALE };
+  const full = Object.fromEntries(SCALE_LETTERS.map((letter) => [letter, typeof scale[letter] === "number" ? scale[letter] : null]));
+  return gradeScaleError(full) ? { ...USUAL_GRADE_SCALE } : full;
+}
+
+// The letters a scale uses, best first.
+export function gradeLetters(scale = USUAL_GRADE_SCALE) {
+  return SCALE_LETTERS.filter((letter) => typeof scale[letter] === "number");
+}
+
+export function letterGrade(percent, scale = USUAL_GRADE_SCALE) {
+  return gradeLetters(scale).find((letter) => percent >= scale[letter]) ?? "F";
 }
 
 // Each class's grade so far, from the tasks with a score: weighted by grade weight when the class has
 // any (unweighted scores are left out then), else every score counts the same. Only tasks with a
 // class name count. Returns [{ course, percent (one decimal), letter, scored, weighted, doneWeight }]
 // sorted by class name; doneWeight is how much of the grade the scored work adds up to (weighted only).
-export function classGrades(tasks) {
+export function classGrades(tasks, scale = USUAL_GRADE_SCALE) {
   const byCourse = new Map();
   for (const task of tasks) {
     const course = (task.course ?? "").trim();
@@ -206,18 +234,17 @@ export function classGrades(tasks) {
       const total = counted.reduce((sum, task) => sum + weightOf(task), 0);
       const points = counted.reduce((sum, task) => sum + task.score * weightOf(task), 0);
       const percent = Math.round((points / total) * 10) / 10;
-      return { course, percent, letter: letterGrade(percent), scored: counted.length, weighted, doneWeight: weighted ? Math.min(total, 100) : 0 };
+      return { course, percent, letter: letterGrade(percent, scale), scored: counted.length, weighted, doneWeight: weighted ? Math.min(total, 100) : 0 };
     })
     .sort((a, b) => a.course.localeCompare(b.course));
 }
 
 // The grade you're aiming for in each class (Semester → Grades), as { course: letter }.
 export const GRADE_GOALS_KEY = "due-grade-goals";
-export const GRADE_GOAL_LETTERS = LETTER_GRADES.map(([, letter]) => letter);
 
-// The lowest percent that earns this letter (93 for an A), or null for an unknown letter.
-export function gradeFloor(letter) {
-  return LETTER_GRADES.find(([, name]) => name === letter)?.[0] ?? null;
+// The lowest percent that earns this letter (93 for an A), or null for a letter the scale doesn't use.
+export function gradeFloor(letter, scale = USUAL_GRADE_SCALE) {
+  return typeof scale[letter] === "number" ? scale[letter] : null;
 }
 
 // What you need on a class's final to finish with `goal` (a letter). The final is its latest
@@ -226,8 +253,8 @@ export function gradeFloor(letter) {
 // Returns null when there's no such final, or other work is left but nothing is scored yet; else
 // { final (the task), needed (a whole percent, rounded up), restAssumed (true if other work was
 // assumed), floor (the goal's lowest percent) }.
-export function finalScoreNeeded(classTasks, goal) {
-  const floor = gradeFloor(goal);
+export function finalScoreNeeded(classTasks, goal, scale = USUAL_GRADE_SCALE) {
+  const floor = gradeFloor(goal, scale);
   if (floor === null) return null;
   const weighted = classTasks.filter((task) => task.weight);
   const unscored = weighted.filter((task) => cleanScore(task.score) === null);
@@ -2580,6 +2607,7 @@ export const SYNCED_KEYS = [
   DARK_KEY,
   FINALS_KEY,
   GRADE_GOALS_KEY,
+  GRADE_SCALE_KEY,
   "due-celebrate",
   "due-theme",
   "due-background",

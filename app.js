@@ -97,7 +97,12 @@ import {
   cleanScore,
   describeFinalNeeded,
   finalScoreNeeded,
-  GRADE_GOAL_LETTERS,
+  cleanGradeScale,
+  GRADE_SCALE_KEY,
+  gradeLetters,
+  gradeScaleError,
+  SCALE_LETTERS,
+  USUAL_GRADE_SCALE,
   GRADE_GOALS_KEY,
   parseGradeBreakdown,
   markPastAsDone,
@@ -1419,6 +1424,15 @@ function renderFinalsCountdown(weeks, todayKey) {
   return box;
 }
 
+// Your school's grading scale (Settings → Grading scale), or the usual one.
+function gradeScale() {
+  try {
+    return cleanGradeScale(JSON.parse(localStorage.getItem(GRADE_SCALE_KEY) ?? "null"));
+  } catch {
+    return cleanGradeScale(null);
+  }
+}
+
 // The grade aimed for in each class, as { course: letter } (missing means the grade you have now).
 function gradeGoals() {
   try {
@@ -1441,8 +1455,10 @@ function saveGradeGoal(course, letter) {
 // a weight.
 function renderFinalNeeded(grade, classTasks) {
   const goals = gradeGoals();
-  const goal = GRADE_GOAL_LETTERS.includes(goals[grade.course]) ? goals[grade.course] : grade.letter === "F" ? "D-" : grade.letter;
-  const result = finalScoreNeeded(classTasks, goal);
+  const scale = gradeScale();
+  const letters = gradeLetters(scale);
+  const goal = letters.includes(goals[grade.course]) ? goals[grade.course] : letters.includes(grade.letter) ? grade.letter : letters.at(-1);
+  const result = finalScoreNeeded(classTasks, goal, scale);
   if (!result) return null;
   const line = document.createElement("p");
   line.className = "grades-goal";
@@ -1451,7 +1467,7 @@ function renderFinalNeeded(grade, classTasks) {
   const select = document.createElement("select");
   select.className = "grades-goal-select";
   select.setAttribute("aria-label", `Grade you want in ${grade.course}`);
-  select.append(...GRADE_GOAL_LETTERS.map((letter) => new Option(letter, letter, false, letter === goal)));
+  select.append(...letters.map((letter) => new Option(letter, letter, false, letter === goal)));
   select.addEventListener("change", () => {
     saveGradeGoal(grade.course, select.value);
     render();
@@ -1550,7 +1566,7 @@ function renderGrades() {
   box.append(title);
   const shown = calendarTasks();
   const withClass = shown.filter((task) => (task.course ?? "").trim());
-  const grades = classGrades(shown);
+  const grades = classGrades(shown, gradeScale());
   if (grades.length === 0) {
     const empty = document.createElement("p");
     empty.className = "grades-empty";
@@ -5915,6 +5931,72 @@ for (const row of settingsRows) {
   row.addEventListener("click", () => showSettingsSection(row.dataset.settingsSection));
 }
 
+// Grading scale: a box per letter with its lowest percent, saved as soon as the scale makes sense.
+const gradeScaleBoxes = document.getElementById("grade-scale-boxes");
+const gradeScaleMessage = document.getElementById("grade-scale-message");
+const gradeScaleReset = document.getElementById("grade-scale-reset");
+
+function renderGradeScale() {
+  const scale = gradeScale();
+  gradeScaleBoxes.replaceChildren(
+    ...SCALE_LETTERS.map((letter) => {
+      const label = document.createElement("label");
+      label.className = "grade-scale-letter";
+      const name = document.createElement("span");
+      name.textContent = letter;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = "0";
+      input.max = "100";
+      input.step = "0.1";
+      input.inputMode = "decimal";
+      input.placeholder = "—";
+      input.className = "weight-input";
+      input.dataset.letter = letter;
+      input.value = scale[letter] ?? "";
+      input.setAttribute("aria-label", `Lowest percent for ${letter}`);
+      label.append(name, input);
+      return label;
+    }),
+  );
+}
+
+function showGradeScaleMessage(text, isError = false) {
+  gradeScaleMessage.textContent = text;
+  gradeScaleMessage.classList.toggle("is-info", !isError);
+}
+
+function saveGradeScale(scale) {
+  try {
+    localStorage.setItem(GRADE_SCALE_KEY, JSON.stringify(scale));
+  } catch {
+    showGradeScaleMessage("Couldn't save the scale in this browser.", true);
+    return;
+  }
+  render();
+}
+
+gradeScaleBoxes.addEventListener("change", () => {
+  const scale = Object.fromEntries(
+    [...gradeScaleBoxes.querySelectorAll("input")].map((input) => [input.dataset.letter, input.value.trim() === "" ? null : Number(input.value)]),
+  );
+  const error = gradeScaleError(scale);
+  if (error) {
+    showGradeScaleMessage(`${error} Your last saved scale is still in use.`, true);
+    return;
+  }
+  saveGradeScale(scale);
+  showGradeScaleMessage("Saved. Your grades use this scale.");
+});
+
+gradeScaleReset.addEventListener("click", () => {
+  saveGradeScale({ ...USUAL_GRADE_SCALE });
+  renderGradeScale();
+  showGradeScaleMessage("Back to the usual scale.");
+});
+
+renderGradeScale();
+
 // index.html applies the saved theme and background before the page draws; these switch them.
 // Dark mode: Match my computer, Off, On, or At night (between two times, 8 PM to 7 AM to start).
 const darkOptions = [...document.querySelectorAll("[data-dark-choice]")];
@@ -6310,6 +6392,8 @@ document.getElementById("open-settings").addEventListener("click", () => {
   showCanvasSetting();
   showGoogleSetting();
   settingsGoogleMessage.textContent = "";
+  renderGradeScale();
+  showGradeScaleMessage("");
   showSettingsSection("look");
   settingsPanel.showModal();
 });

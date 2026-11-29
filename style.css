@@ -4474,6 +4474,25 @@ body[data-mode="semester"] :is(#go-to-today, #previous-period, #next-period, #pe
   display: none;
 }
 
+/* Settings → Grading scale: a small box per letter. */
+.grade-scale-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px 12px;
+  margin: 8px 0;
+}
+
+.grade-scale-letter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.grade-scale-letter span {
+  min-width: 2.2em;
+}
+
 .grades-goal-select {
   margin-left: 4px;
   padding: 2px 6px;

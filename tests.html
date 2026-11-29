@@ -59,6 +59,10 @@
         finalScoreNeeded,
         describeFinalNeeded,
         gradeFloor,
+        gradeScaleError,
+        cleanGradeScale,
+        gradeLetters,
+        USUAL_GRADE_SCALE,
         letterGrade,
         cleanScore,
         examsToStudyFor,
@@ -699,7 +703,7 @@
           { course: "RHET 105", percent: 85, letter: "B", scored: 2, weighted: false, doneWeight: 0 },
         ]);
         assertEqual(classGrades([]), []);
-        assertEqual([93, 92.9, 87, 59.9].map(letterGrade), ["A", "A-", "B+", "F"]);
+        assertEqual([93, 92.9, 87, 59.9].map((percent) => letterGrade(percent)), ["A", "A-", "B+", "F"]);
         assertEqual([cleanScore(""), cleanScore("105"), cleanScore(-1), cleanScore(151)], [null, 105, null, null]);
         assertEqual(validateTask({ name: "Exam", due: today, score: "200" }), "Score should be a percent from 0 to 150.");
         // A score survives saving and loading.
@@ -728,6 +732,27 @@
         assertEqual(finalScoreNeeded([...exams, graded("Final project", 30, null)], "B"), null);
         assertEqual(finalScoreNeeded([graded("Exam 1", 25, null), final], "B"), null);
         assertEqual([gradeFloor("A"), gradeFloor("B+"), gradeFloor("Z")], [93, 87, null]);
+      });
+
+      test("a school's own grading scale decides the letters", () => {
+        // A school with no + or -: 90 A, 80 B, 70 C, 60 D.
+        const plain = { ...USUAL_GRADE_SCALE, "A-": null, "B+": null, "B-": null, "C+": null, "C-": null, "D+": null, "D-": null, A: 90, B: 80, C: 70, D: 60 };
+        assertEqual(gradeScaleError(plain), null);
+        assertEqual(gradeLetters(plain), ["A", "B", "C", "D"]);
+        assertEqual([95, 90, 89.9, 72, 59].map((percent) => letterGrade(percent, plain)), ["A", "A", "B", "C", "F"]);
+        const graded = (name, weight, score) => ({ ...task(name, today), course: "MATH 220", weight, score });
+        const classTasks = [graded("Exam 1", 70, 85), graded("Final Exam", 30, null)];
+        assertEqual(classGrades(classTasks, plain)[0].letter, "B");
+        // An A at 90: 9000 - 5950 = 3050, / 30 = 101.7, so 102. The usual scale's A- (90) needs the same.
+        assertEqual(finalScoreNeeded(classTasks, "A", plain).needed, 102);
+        assertEqual(finalScoreNeeded(classTasks, "A-", plain), null); // not a letter at this school
+        // Out of order, out of range, or empty: explained, and a saved bad scale falls back to the usual one.
+        assertEqual(gradeScaleError({ ...plain, B: 92 }), "A needs a higher cutoff than B.");
+        assertEqual(gradeScaleError({ ...plain, A: 120 }), "A should be a percent from 0 to 100.");
+        assertEqual(gradeScaleError({}), "Fill in at least one letter.");
+        assertEqual(cleanGradeScale({ ...plain, B: 92 }), USUAL_GRADE_SCALE);
+        assertEqual(cleanGradeScale(plain), plain);
+        assertEqual(cleanGradeScale(null), USUAL_GRADE_SCALE);
       });
 
       test("only the first copy of a repeating task gets its steps", () => {

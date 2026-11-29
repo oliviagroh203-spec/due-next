@@ -523,6 +523,7 @@
           <button type="button" class="settings-row" data-settings-section="quick-picks">Quick picks</button>
           <button type="button" class="settings-row" data-settings-section="reminders">Reminders</button>
           <button type="button" class="settings-row" data-settings-section="workload">Workload</button>
+          <button type="button" class="settings-row" data-settings-section="grading">Grading scale</button>
           <button type="button" class="settings-row" data-settings-section="canvas">Canvas</button>
           <button type="button" class="settings-row" data-settings-section="google">Google Calendar</button>
           <button type="button" class="settings-row" data-settings-section="account">Account</button>
@@ -633,6 +634,14 @@
             <h3 id="settings-workload-title" class="settings-page-title">How much can you handle in a week?</h3>
             <p class="step-help">This decides when a week counts as light, steady, busy, or very busy on the Semester tab and in the heads-up under a date.</p>
             <div id="workload-options" class="settings-options"></div>
+          </section>
+
+          <section class="settings-page" data-settings-page="grading" aria-labelledby="settings-grading-title" hidden>
+            <h3 id="settings-grading-title" class="settings-page-title">Your school's grading scale</h3>
+            <p class="step-help">The lowest percent for each letter. Leave a box empty if your school doesn't use that letter. Your grades on the Semester tab use this.</p>
+            <div id="grade-scale-boxes" class="grade-scale-boxes"></div>
+            <p id="grade-scale-message" class="form-message is-info" role="status"></p>
+            <button id="grade-scale-reset" type="button" class="quiet-button">Use the usual scale</button>
           </section>
 
           <section class="settings-page" data-settings-page="canvas" aria-labelledby="settings-canvas-title" hidden>
