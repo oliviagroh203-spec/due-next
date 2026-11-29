@@ -5005,3 +5005,66 @@ h1 {
     font-size: 16px;
   }
 }
+
+/* Phones: the New form fits one screen. Notes, Worth/Score, and How long sit under "More details",
+   spacing is tighter, and Save and Cancel stay pinned to the bottom of the form. */
+.more-details {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  #add-form {
+    gap: 10px;
+    padding: 16px 16px 0;
+  }
+
+  .kind-option {
+    padding-block: 8px;
+  }
+
+  .kind-help {
+    display: none;
+  }
+
+  #add-form .more-details {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 0 10px 0 0;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+  }
+
+  #add-form .more-details::after {
+    content: "›";
+    color: var(--muted);
+    font-size: 1.1rem;
+    transition: transform 150ms;
+  }
+
+  #add-form.showing-more .more-details::after {
+    transform: rotate(90deg);
+  }
+
+  #add-form:not(.showing-more) #notes-section,
+  #add-form:not(.showing-more) #weight-section,
+  #add-form:not(.showing-more) #estimate-section {
+    display: none;
+  }
+
+  #add-form .dialog-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0 -16px;
+    padding: 10px 16px 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+}

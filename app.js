@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795919047";
+} from "./account.js?v=1795919368";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795919047";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795919047";
+} from "./google-calendar.js?v=1795919368";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795919368";
 import {
   addDays,
   addMonths,
@@ -193,7 +193,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795919047";
+} from "./tasks.js?v=1795919368";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -282,6 +282,7 @@ const groupLegend = document.getElementById("group-legend");
 const taskColorOptions = document.getElementById("task-color");
 const estimateSection = document.getElementById("estimate-section");
 const estimateSelect = document.getElementById("estimate-select");
+const moreDetailsButton = document.getElementById("more-details");
 const estimateStart = document.getElementById("estimate-start");
 
 const notifyBanner = document.getElementById("notify-banner");
@@ -3648,11 +3649,25 @@ function openAddDialog(dateKey) {
   showRepeatDetails();
   renderOptionSummaries();
   renderQuickPicks();
+  showFilledDetails();
   addDialog.showModal();
   nameInput.focus();
 }
 
 // The same form as New task, filled in with the task so any part of it can be changed.
+// Phones tuck Notes, Worth/Score, and How long under "More details" so the form fits one screen.
+// It starts open when any of them is already filled in. (On a computer they always show.)
+function setMoreDetails(open) {
+  form.classList.toggle("showing-more", open);
+  moreDetailsButton.setAttribute("aria-expanded", String(open));
+}
+
+function showFilledDetails() {
+  setMoreDetails(Boolean(notesInput.value.trim() || weightInput.value || scoreInput.value || estimateSelect.value !== "0"));
+}
+
+moreDetailsButton.addEventListener("click", () => setMoreDetails(!form.classList.contains("showing-more")));
+
 function openEditDialog(task, { showSteps = false } = {}) {
   closeQuickTimesEditor();
   editingTaskId = task.id;
@@ -3689,6 +3704,7 @@ function openEditDialog(task, { showSteps = false } = {}) {
   taskColorOptions.querySelector(`input[value="${task.customColor ?? ""}"]`).checked = true;
   renderOptionSummaries();
   renderQuickPicks();
+  showFilledDetails();
   addDialog.showModal();
   nameInput.focus();
 }
@@ -3721,6 +3737,7 @@ function openEditEvent(event) {
   renderGroupOptions(event.groupId);
   taskColorOptions.querySelector(`input[value="${event.customColor ?? ""}"]`).checked = true;
   renderOptionSummaries();
+  showFilledDetails();
   addDialog.showModal();
   nameInput.focus();
 }
@@ -3956,6 +3973,8 @@ form.addEventListener("submit", (event) => {
   const error = validateTask(input);
   if (error) {
     showFormMessage(error);
+    // A mistake in Notes or Worth/Score shouldn't hide behind a closed "More details".
+    if (/notes|worth|score/i.test(error)) setMoreDetails(true);
     (input.name.trim() ? dueInput : nameInput).focus();
     return;
   }
