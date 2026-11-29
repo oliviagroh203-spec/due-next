@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795920089";
+} from "./account.js?v=1795920162";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795920089";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795920089";
+} from "./google-calendar.js?v=1795920162";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795920162";
 import {
   addDays,
   addMonths,
@@ -193,7 +193,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795920089";
+} from "./tasks.js?v=1795920162";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -2647,7 +2647,7 @@ function renderGoogleBanner() {
   const offering = status === "suggest" && !googleOfferDismissed();
   googleBanner.hidden = !offering && status !== "reconnect" && status !== "error";
   googleBannerText.textContent = {
-    suggest: "Your Google Calendar isn't showing on this computer yet. One click brings your events in.",
+    suggest: "Your Google Calendar isn't showing on this device yet. One click brings your events in.",
     error: "Couldn't load your Google Calendar. Due Next will try again in a few minutes.",
   }[status] ?? "Your Google Calendar events are hidden until Google gets a quick click.";
   googleBannerButton.hidden = status !== "reconnect" && !offering;
@@ -6116,7 +6116,7 @@ gradeScaleReset.addEventListener("click", () => {
 renderGradeScale();
 
 // index.html applies the saved theme and background before the page draws; these switch them.
-// Dark mode: Match my computer, Off, On, or At night (between two times, 8 PM to 7 AM to start).
+// Dark mode: Match my device, Off, On, or At night (between two times, 8 PM to 7 AM to start).
 const darkOptions = [...document.querySelectorAll("[data-dark-choice]")];
 const darkNightTimes = document.getElementById("dark-night-times");
 const darkFrom = document.getElementById("dark-from");
@@ -6247,7 +6247,7 @@ settingsGoogleUnhide.addEventListener("click", () => {
 
 const GOOGLE_STATUS_TEXT = {
   off: "Not connected. Connect to see your Google Calendar events alongside your tasks.",
-  suggest: "Connected on another computer. Connect here too to see your events on this one.",
+  suggest: "Connected on another device. Connect here too to see your events on this one.",
   loading: "Connecting… Finish in the Google window that opened.",
   reconnect: "Connected, but Google needs a quick click to keep your events up to date.",
   saved: "Showing your saved Google events. Click Update to get the latest.",

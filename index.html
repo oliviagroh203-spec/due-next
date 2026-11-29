@@ -42,8 +42,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Nunito:wght@400;500;600;700;800&display=swap" />
-    <link rel="stylesheet" href="style.css?v=1795920089" />
-    <script type="module" src="account.js?v=1795920089"></script>
+    <link rel="stylesheet" href="style.css?v=1795920162" />
+    <script type="module" src="account.js?v=1795920162"></script>
   </head>
   <body class="signed-out">
     <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title">
@@ -63,7 +63,7 @@
           </div>
           <label class="remember-me">
             <input id="auth-remember" type="checkbox" checked />
-            Remember me on this computer
+            Remember me on this device
           </label>
           <p id="auth-message" class="form-message" role="alert"></p>
           <button id="auth-submit" type="submit" class="primary-button">Sign in</button>
@@ -568,7 +568,7 @@
             <h3 class="settings-page-title">Dark mode</h3>
             <div class="settings-options">
               <button type="button" class="settings-option" data-dark-choice="system">
-                <span class="settings-option-name">Match my computer</span>
+                <span class="settings-option-name">Match my device</span>
               </button>
               <button type="button" class="settings-option" data-dark-choice="off">
                 <span class="settings-option-name">Off</span>
@@ -684,7 +684,7 @@
               You're signed in as <strong id="settings-account-name"></strong>
               <span id="settings-account-email" class="settings-account-email"></span>
             </p>
-            <p class="step-help">Your tasks, groups, progress, and settings are saved to this account, so they show up on any computer you sign in on.</p>
+            <p class="step-help">Your tasks, groups, progress, and settings are saved to this account, so they show up on any device you sign in on.</p>
             <details id="change-password" class="option-section change-password">
               <summary>Change password</summary>
               <form id="change-password-form" class="option-body change-password-form" novalidate>
@@ -733,7 +733,7 @@
             </details>
             <div class="backup">
               <p class="step-help">
-                Save a copy of everything (tasks, steps, events, groups, and settings) to a file on this computer, just in case.
+                Save a copy of everything (tasks, steps, events, groups, and settings) to a file on this device, just in case.
               </p>
               <button id="download-backup" type="button" class="quiet-button">Download a backup</button>
             </div>
