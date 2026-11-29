@@ -2331,6 +2331,33 @@ export function remindersBetween(task, from, to) {
   return [...new Set(moments)].filter((moment) => moment > from && moment <= to && moment < due).sort((a, b) => a - b);
 }
 
+// Reminders that came due while Due Next was closed or asleep: those between `from` (when it last
+// checked) and `lateFrom` (anything after that still shows as a normal reminder), for tasks that
+// aren't finished and aren't due yet (past-due ones go to the missed-tasks pop-up instead).
+// Soonest due first.
+export function missedReminderTasks(tasks, from, lateFrom, now) {
+  return tasks
+    .filter((task) => dueMoment(task).getTime() > now && remindersBetween(task, from, lateFrom).length > 0)
+    .sort((a, b) => dueMoment(a) - dueMoment(b));
+}
+
+// The tab's title: what's due next, like "MP 5 in 3h · Due Next", so a pinned tab or window shows it.
+// "in 45m", "in 3h", then "tomorrow", a weekday ("Fri"), or a date ("Dec 3").
+export function nextDueTitle(tasks, now) {
+  const upcoming = tasks.filter((task) => !task.done && dueMoment(task) > now).sort((a, b) => dueMoment(a) - dueMoment(b));
+  const next = upcoming[0];
+  if (!next) return "Due Next";
+  const minutes = Math.max(1, Math.round((dueMoment(next) - now) / 60_000));
+  const todayKey = toDateKey(now);
+  let when;
+  if (minutes < 60) when = `in ${minutes}m`;
+  else if (minutes < 24 * 60) when = `in ${Math.round(minutes / 60)}h`;
+  else if (next.due === addDays(todayKey, 1)) when = "tomorrow";
+  else if (next.due <= addDays(todayKey, 6)) when = new Date(`${next.due}T00:00:00`).toLocaleDateString(undefined, { weekday: "short" });
+  else when = new Date(`${next.due}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `${next.name} ${when} · Due Next`;
+}
+
 export function hasReminders(task) {
   return (task.reminders ?? []).length > 0 || (task.repeat ?? "none") !== "none";
 }

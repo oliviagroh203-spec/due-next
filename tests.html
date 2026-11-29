@@ -55,6 +55,8 @@
         parseActivityPlan,
         planSessions,
         planStudySessions,
+        missedReminderTasks,
+        nextDueTitle,
         classGrades,
         finalScoreNeeded,
         describeFinalNeeded,
@@ -182,7 +184,7 @@
         freeWindows,
         describeFreeWindows,
         authErrorMessage,
-      } from "./tasks.js?v=1795924077";
+      } from "./tasks.js?v=1795925006";
 
       const tests = [];
       const test = (name, body) => tests.push({ name, body });
@@ -753,6 +755,28 @@
         assertEqual(cleanGradeScale({ ...plain, B: 92 }), USUAL_GRADE_SCALE);
         assertEqual(cleanGradeScale(plain), plain);
         assertEqual(cleanGradeScale(null), USUAL_GRADE_SCALE);
+      });
+
+      test("reminders that came due while Due Next was closed are caught up on", () => {
+        const at = (text) => new Date(text).getTime();
+        const withReminders = (name, due, time, reminders) => ({ ...task(name, due), time, reminders });
+        const mp = withReminders("MP 5", "2026-11-28", "23:59", [12 * 60]); // reminder 11:59 AM
+        const essay = withReminders("Essay", "2026-11-29", "17:00", [24 * 60]); // reminder 5 PM on the 28th
+        const late = withReminders("Late HW", "2026-11-28", "09:00", [60]); // already past due
+        const done = { ...withReminders("Done", "2026-11-28", "23:59", [12 * 60]), done: true };
+        // Closed from 8 AM to 6 PM; it's 6:05 PM now, and anything after 5:55 PM shows as usual.
+        const missed = missedReminderTasks([essay, mp, late, done], at("2026-11-28T08:00"), at("2026-11-28T17:55"), at("2026-11-28T18:05"));
+        assertEqual(missed.map((t) => t.name), ["MP 5", "Essay"]);
+        assertEqual(missedReminderTasks([mp], at("2026-11-28T12:30"), at("2026-11-28T17:55"), at("2026-11-28T18:05")), []);
+      });
+
+      test("the tab title says what's due next", () => {
+        const now = new Date("2026-11-28T10:00");
+        const due = (name, date, time) => ({ ...task(name, date), time });
+        assertEqual(nextDueTitle([due("Quiz", "2026-11-28", "10:45")], now), "Quiz in 45m · Due Next");
+        assertEqual(nextDueTitle([due("MP 5", "2026-11-28", "13:00"), due("Essay", "2026-12-03", "")], now), "MP 5 in 3h · Due Next");
+        assertEqual(nextDueTitle([due("Essay", "2026-11-29", "17:00")], now), "Essay tomorrow · Due Next");
+        assertEqual(nextDueTitle([{ ...due("Old", "2026-11-28", "11:00"), done: true }, due("Past", "2026-11-27", "")], now), "Due Next");
       });
 
       test("only the first copy of a repeating task gets its steps", () => {

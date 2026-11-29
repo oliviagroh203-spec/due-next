@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795924077";
+} from "./account.js?v=1795925006";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795924077";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795924077";
+} from "./google-calendar.js?v=1795925006";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795925006";
 import {
   addDays,
   addMonths,
@@ -137,6 +137,8 @@ import {
   planSessions,
   SESSION_MINUTES,
   sessionMinutes,
+  missedReminderTasks,
+  nextDueTitle,
   examsToStudyFor,
   planStudySessions,
   withoutBlocks,
@@ -193,7 +195,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795924077";
+} from "./tasks.js?v=1795925006";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -2549,6 +2551,8 @@ function render() {
   // Redrawing mid-drag would pull the grid out from under the pointer; it redraws on drop instead.
   if (gridDrag || monthDrag?.moved) return;
   const todayKey = toDateKey(new Date());
+  // The tab says what's due next, so a pinned tab or the window title shows it at a glance.
+  document.title = nextDueTitle(tasks, new Date());
   renderControls();
   renderPeriodLabel();
   renderOverdue(todayKey);
@@ -4121,12 +4125,42 @@ document.getElementById("test-notification").addEventListener("click", async () 
 
 // Reminders more than 10 minutes old (say, after the laptop slept) are skipped rather than shown late.
 const STALE_REMINDER_MS = 10 * 60_000;
-let lastReminderCheck = Date.now();
+// When reminders were last checked, kept in this browser (not synced: each device catches up on its
+// own), so reminders that came due while Due Next was closed or asleep can be shown afterward.
+const REMINDERS_CHECKED_KEY = "due-reminders-checked";
+const CATCH_UP_LIMIT_MS = 7 * 24 * 60 * 60_000;
+
+function savedReminderCheck(now) {
+  try {
+    const saved = Number(localStorage.getItem(REMINDERS_CHECKED_KEY));
+    return saved > now - CATCH_UP_LIMIT_MS && saved <= now ? saved : now;
+  } catch {
+    return now;
+  }
+}
+
+let lastReminderCheck = savedReminderCheck(Date.now());
+
+// One card (and one notification) for everything missed: "MP 5 (due today at 11:59 PM), …".
+function showMissedReminders(missed) {
+  if (missed.length === 0) return;
+  const todayKey = toDateKey(new Date());
+  const list = missed.map((task) => `${task.name} (due ${describeDue(task, todayKey)})`).join(", ");
+  const body = `While Due Next was closed or asleep, you missed reminders for: ${list}`;
+  showReminder(missed.length === 1 ? "Missed reminder" : `${missed.length} missed reminders`, body, "missed-reminders");
+}
 
 function checkReminders() {
   const now = Date.now();
-  const from = Math.max(lastReminderCheck, now - STALE_REMINDER_MS);
+  const lateFrom = now - STALE_REMINDER_MS;
+  if (lastReminderCheck < lateFrom) showMissedReminders(missedReminderTasks(tasks, lastReminderCheck, lateFrom, now));
+  const from = Math.max(lastReminderCheck, lateFrom);
   lastReminderCheck = now;
+  try {
+    localStorage.setItem(REMINDERS_CHECKED_KEY, String(now));
+  } catch {
+    // Without it, reminders missed while closed just aren't caught up on.
+  }
   for (const task of tasks) {
     if (remindersBetween(task, from, now).length > 0) remind(task);
   }
@@ -6676,6 +6710,14 @@ setInterval(() => {
   if (!typingAScore()) render();
 }, 60_000);
 setInterval(checkReminders, 20_000);
+// Waking the Mac or coming back to the tab checks right away, so missed reminders show at once.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    checkReminders();
+    render();
+  }
+});
+checkReminders();
 
 // Back to the top: a round button in the bottom left corner once the top bar (Today, the arrows,
 // + New) has scrolled out of view.
