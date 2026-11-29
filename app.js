@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795914611";
+} from "./account.js?v=1795915156";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795914611";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795914611";
+} from "./google-calendar.js?v=1795915156";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795915156";
 import {
   addDays,
   addMonths,
@@ -193,7 +193,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795914611";
+} from "./tasks.js?v=1795915156";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -2657,14 +2657,27 @@ function loadViewSettings() {
     const saved = JSON.parse(localStorage.getItem(VIEW_SETTINGS_KEY) ?? "{}");
     if (["day", "week", "month", "agenda"].includes(saved.view)) view = saved.view;
     if (saved.dayLayout === "timeline" || saved.dayLayout === "list") dayLayout = saved.dayLayout;
+    // Phones open on Day (the week is too cramped to read there). This happens once per phone, so a
+    // view picked afterward sticks; phoneDay marks it done, including on phones that saved a view
+    // before this existed.
+    if (window.matchMedia("(max-width: 520px)").matches && !saved.phoneDay) {
+      view = "day";
+      dayLayout = "timeline";
+      phoneDayApplied = true;
+      saveViewSettings();
+    }
   } catch {
     // A missing or unreadable preference just means the defaults.
   }
 }
 
+// Whether this phone has already been switched to Day once (see loadViewSettings).
+let phoneDayApplied = false;
+
 function saveViewSettings() {
   try {
-    localStorage.setItem(VIEW_SETTINGS_KEY, JSON.stringify({ view, dayLayout }));
+    const phoneDay = phoneDayApplied || JSON.parse(localStorage.getItem(VIEW_SETTINGS_KEY) ?? "{}").phoneDay === true;
+    localStorage.setItem(VIEW_SETTINGS_KEY, JSON.stringify(phoneDay ? { view, dayLayout, phoneDay } : { view, dayLayout }));
   } catch {
     // Not saving this preference is harmless.
   }
