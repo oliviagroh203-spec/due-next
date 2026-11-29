@@ -33,7 +33,7 @@
     <ul id="results"></ul>
     <iframe id="app" title="Due Next on pretend data"></iframe>
     <script type="module">
-      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1795915156";
+      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1795915367";
 
       // The pretend data: one task and one event next Wednesday, so nothing is ever in the past.
       const today = toDateKey(new Date());
@@ -71,10 +71,10 @@
         throw new Error(`never saw ${what}`);
       }
 
-      function pointer(type, target, x, y) {
+      function pointer(type, target, x, y, pointerType = "mouse") {
         const { PointerEvent } = frame.contentWindow;
         const buttons = type === "pointerup" ? 0 : 1;
-        target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, button: 0, buttons, isPrimary: true }));
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, button: 0, buttons, isPrimary: true, pointerType }));
       }
 
       // Presses on `from` at a point, moves in small steps toward `target`, and lets go. `target` is
@@ -137,6 +137,22 @@
 
       check("Undo puts the event back", async () => {
         toast().querySelector(".toast-undo").click();
+        await pause(100);
+        assertEqual(saved(EVENTS_KEY)[0].start, "10:00");
+      });
+
+      check("A finger swiping over an event scrolls instead of moving it (phones)", async () => {
+        scrollToHour(9);
+        const block = eventBlock();
+        const x = dayX(wednesday);
+        const y = block.getBoundingClientRect().top + 4;
+        const grid = page().querySelector(".week-inner");
+        pointer("pointerdown", block, x, y, "touch");
+        for (let step = 1; step <= 6; step++) {
+          pointer("pointermove", grid, x, y + step * 30, "touch");
+          await pause(16);
+        }
+        pointer("pointerup", grid, x, y + 180, "touch");
         await pause(100);
         const back = saved(EVENTS_KEY)[0];
         assertEqual([back.start, back.end], ["10:00", "11:00"]);

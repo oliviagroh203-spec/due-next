@@ -2,7 +2,7 @@
 // access, so it can never add, change, or delete anything in your Google Calendar. The last copy is
 // saved to your account (name, day, time, and color only), so events stay on the calendar after
 // Google's hour-long pass runs out; the Update button gets a fresh copy.
-import { addDays, GOOGLE_SAVED_KEY, GOOGLE_WANTED_KEY, googleEventDays, toDateKey } from "./tasks.js?v=1795915156";
+import { addDays, GOOGLE_SAVED_KEY, GOOGLE_WANTED_KEY, googleEventDays, toDateKey } from "./tasks.js?v=1795915367";
 
 // Google's ID for Due Next's sign-in. Like the Firebase settings, it isn't secret: it only says which
 // app is asking, and Google only lets it be used from Due Next's own web addresses.

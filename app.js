@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795915156";
+} from "./account.js?v=1795915367";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795915156";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795915156";
+} from "./google-calendar.js?v=1795915367";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795915367";
 import {
   addDays,
   addMonths,
@@ -193,7 +193,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795915156";
+} from "./tasks.js?v=1795915367";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -1779,7 +1779,8 @@ function renderMonthDay(dateKey, todayKey) {
 let monthDrag = null;
 
 monthContainer.addEventListener("pointerdown", (pointer) => {
-  if (pointer.button !== 0 || monthDrag) return;
+  // A finger on a touch screen scrolls the page; dragging is for a mouse or trackpad.
+  if (pointer.button !== 0 || monthDrag || pointer.pointerType === "touch") return;
   if (pointer.target.closest(".chip-check, .chip-delete, .chip-star, .chip-link, .month-more")) return;
   const chip = pointer.target.closest(".month-day [data-task-id], .month-day .due-event[data-event-id]");
   if (!chip) return;
@@ -2091,7 +2092,9 @@ function offsetOf(grid, minutes) {
 
 function enableGridDragging(grid, { scroller, dayAt, columnOf }) {
   grid.addEventListener("pointerdown", (pointer) => {
-    if (pointer.button !== 0 || gridDrag) return;
+    // A finger on a touch screen scrolls the calendar (on a phone, class blocks cover most of the
+    // day); dragging is for a mouse or trackpad. Tapping still opens things.
+    if (pointer.button !== 0 || gridDrag || pointer.pointerType === "touch") return;
     const target = pointer.target;
     const eventBlock = target.closest(".timeline-event.draggable");
     const taskChip = target.closest("[data-task-id]");

@@ -4953,3 +4953,14 @@ h1 {
     height: 75vh;
   }
 }
+
+/* Touch screens: a finger always scrolls, even on a class block or task (dragging them is for a
+   mouse or trackpad, where touch-action doesn't matter). */
+@media (pointer: coarse) {
+  .timeline-event.draggable,
+  .week-task,
+  .month-day .chip,
+  .month-day .due-event {
+    touch-action: auto;
+  }
+}
