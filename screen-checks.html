@@ -33,7 +33,7 @@
     <ul id="results"></ul>
     <iframe id="app" title="Due Next on pretend data"></iframe>
     <script type="module">
-      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1795916051";
+      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1795919047";
 
       // The pretend data: one task and one event next Wednesday, so nothing is ever in the past.
       const today = toDateKey(new Date());
@@ -279,6 +279,20 @@
         toast().querySelector(".toast-undo").click();
         await pause(100);
         assertEqual(saved(STORAGE_KEY)[0].due, wednesday);
+      });
+
+      check("Clicking an empty hour in Day opens New at that hour", async () => {
+        const viewSelect = page().getElementById("view-select");
+        viewSelect.value = "day";
+        viewSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        const row = await waitFor(() => page().querySelector('.timeline [data-hour="15"]'), "the 3 PM row");
+        row.click();
+        const dialog = page().getElementById("add-dialog");
+        assertEqual(dialog.open, true);
+        assertEqual(page().getElementById("task-time-hour").value, "3");
+        dialog.close();
+        viewSelect.value = "week";
+        viewSelect.dispatchEvent(new Event("change", { bubbles: true }));
       });
 
       check("Typing a score in the Grades card saves it and shows the class grade", async () => {

@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795916051";
+} from "./account.js?v=1795919047";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795916051";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795916051";
+} from "./google-calendar.js?v=1795919047";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795919047";
 import {
   addDays,
   addMonths,
@@ -193,7 +193,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795916051";
+} from "./tasks.js?v=1795919047";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -2373,6 +2373,16 @@ function startingHour(dayTasks, isToday) {
   return firstTimed ? Number(firstTimed.time.slice(0, 2)) : 0;
 }
 
+// Clicking (or, on a phone, tapping) an empty spot in an hour opens New for that day at that hour,
+// like Week. A swipe that scrolls is never a click, and a drag swallows its own click.
+function openAddAtEmptyHour(event, dateKey) {
+  const row = event.target.closest("[data-hour]");
+  if (!row || event.target.closest("button, a, input, select, .chip, .timeline-event, .timeline-plan, .google-event")) return;
+  openAddDialog(dateKey);
+  taskTime.write(`${row.dataset.hour.padStart(2, "0")}:00`);
+  highlightChosenPick();
+}
+
 function renderDayView(todayKey) {
   const dayTasks = tasksDueOn(calendarTasks(), visibleDate);
   const dayEvents = eventsOn(visibleDate);
@@ -2391,6 +2401,7 @@ function renderDayView(todayKey) {
       dayAt: () => visibleDate,
       columnOf: () => ({ left: "84px", width: "calc(100% - 84px)" }),
     });
+    content.addEventListener("click", (event) => openAddAtEmptyHour(event, visibleDate));
   }
 
   if (!scrollDayToStart) {
@@ -2574,6 +2585,8 @@ function render() {
     hint.textContent = "Everything coming up in the next two weeks. Click a circle to check a task off, or its name to change it.";
   } else if (view === "month") {
     hint.textContent = "Click a day to add a task due then. Click a circle to check a task off, or its name to change it.";
+  } else if (dayLayout === "timeline") {
+    hint.textContent = "Click an empty hour to add something then. Click a circle to check a task off, or its name to change it.";
   } else {
     hint.textContent = "Click a circle to check a task off, or its name to change it. + New adds to this day.";
   }
