@@ -5068,3 +5068,21 @@ h1 {
     border-top: 1px solid var(--line);
   }
 }
+
+/* Phones: the search bar stretches across its own line, and its results drop down just as wide. */
+@media (max-width: 520px) {
+  .search-bar {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .search-bar input[type="search"] {
+    width: 100%;
+  }
+
+  .search-panel {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+}
