@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795915367";
+} from "./account.js?v=1795916051";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795915367";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795915367";
+} from "./google-calendar.js?v=1795916051";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795916051";
 import {
   addDays,
   addMonths,
@@ -193,7 +193,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795915367";
+} from "./tasks.js?v=1795916051";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -5848,12 +5848,46 @@ try {
   chatGreeting.hidden = false;
 }
 
+// Phones: the chat covers the screen, sized to the part the keyboard leaves visible, and the page
+// behind is held still (iPhones otherwise scroll it under the chat).
+const PHONE_SCREEN = window.matchMedia("(max-width: 520px)");
+let pageScrollBeforeChat = 0;
+
+function fitChatToScreen() {
+  const screen = window.visualViewport;
+  if (!chatPanel.open || !PHONE_SCREEN.matches || !screen) return;
+  chatPanel.style.top = `${screen.offsetTop}px`;
+  chatPanel.style.height = `${screen.height}px`;
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function holdPageForChat() {
+  if (!PHONE_SCREEN.matches) return;
+  pageScrollBeforeChat = window.scrollY;
+  document.body.classList.add("chat-open");
+  document.body.style.top = `-${pageScrollBeforeChat}px`;
+  fitChatToScreen();
+}
+
+function releasePageAfterChat() {
+  chatPanel.style.top = "";
+  chatPanel.style.height = "";
+  if (!document.body.classList.contains("chat-open")) return;
+  document.body.classList.remove("chat-open");
+  document.body.style.top = "";
+  window.scrollTo(0, pageScrollBeforeChat);
+}
+
+window.visualViewport?.addEventListener("resize", fitChatToScreen);
+window.visualViewport?.addEventListener("scroll", fitChatToScreen);
+
 function openChat() {
   hideChatGreeting();
   if (chatMessages.children.length === 0) {
     addChatMessage(`Hi! I'm a simple helper, not a full AI, so I understand certain phrases. I always ask before changing anything.\n\n${CHAT_HELP}`);
   }
   chatPanel.show();
+  holdPageForChat();
   chatLauncher.textContent = "×";
   chatLauncher.setAttribute("aria-label", "Close chat");
   chatLauncher.setAttribute("aria-expanded", "true");
@@ -5865,6 +5899,7 @@ chatLauncher.addEventListener("click", () => {
   else openChat();
 });
 chatPanel.addEventListener("close", () => {
+  releasePageAfterChat();
   chatLauncher.innerHTML = LINE_ICONS.chat;
   chatLauncher.setAttribute("aria-label", "Open chat");
   chatLauncher.setAttribute("aria-expanded", "false");

@@ -4964,3 +4964,44 @@ h1 {
     touch-action: auto;
   }
 }
+
+/* Phones: the chat fills the screen (app.js sizes it to the space above the keyboard), the page
+   behind holds still, and the round chat button steps aside since the chat has its own ×. */
+@media (max-width: 520px) {
+  .chat-panel {
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+  }
+
+  .chat-panel .chat-body {
+    padding-bottom: 12px;
+  }
+
+  .chat-messages {
+    overscroll-behavior: contain;
+  }
+
+  body.chat-open {
+    position: fixed;
+    left: 0;
+    right: 0;
+    overflow: hidden;
+  }
+
+  body.chat-open .chat-launcher {
+    display: none;
+  }
+
+  /* iPhones zoom the whole page in when a box with text under 16px is tapped (and don't zoom back),
+     so every typing box is at least 16px on a phone. The big task-name box is already larger. */
+  input:not(#task-name),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
