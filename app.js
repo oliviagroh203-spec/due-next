@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1796588776";
+} from "./account.js?v=1796589097";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1796588776";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796588776";
+} from "./google-calendar.js?v=1796589097";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796589097";
 import {
   addDays,
   addMonths,
@@ -207,7 +207,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1796588776";
+} from "./tasks.js?v=1796589097";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -5989,9 +5989,71 @@ document.getElementById("chat-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = chatInput.value.trim();
   if (!text) return;
+  stopListening();
   chatInput.value = "";
   sendChat(text);
 });
+
+// Talking instead of typing, with the browser's own speech-to-text (Chrome and Safari; the button
+// stays hidden where there isn't one). Words fill the box as you speak; you check them and send.
+const chatVoiceButton = document.getElementById("chat-voice");
+const chatVoiceMessage = document.getElementById("chat-voice-message");
+const SpeechRecognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+let listening = null;
+
+// Sending or closing the chat stops listening and throws away anything still on its way.
+function stopListening() {
+  const recognition = listening;
+  listening = null;
+  recognition?.abort();
+}
+
+function showListening(on) {
+  chatVoiceButton.setAttribute("aria-pressed", String(on));
+  chatVoiceButton.setAttribute("aria-label", on ? "Stop listening" : "Talk instead of typing");
+  chatInput.placeholder = on ? "Listening…" : "Type a message…";
+}
+
+if (SpeechRecognition) {
+  chatVoiceButton.hidden = false;
+  chatVoiceButton.addEventListener("click", () => {
+    if (listening) {
+      // Clicking again stops, keeping the last words still being turned into text.
+      listening.stop();
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.interimResults = true;
+    const typedBefore = chatInput.value.trim();
+    let heard = false;
+    recognition.addEventListener("result", (event) => {
+      if (listening !== recognition) return;
+      heard = true;
+      const words = [...event.results].map((result) => result[0].transcript).join("").trim();
+      chatInput.value = [typedBefore, words].filter(Boolean).join(" ");
+    });
+    recognition.addEventListener("error", (event) => {
+      chatVoiceMessage.textContent =
+        event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? "The microphone is blocked. Allow it in your browser's settings for this site, then try again."
+          : event.error === "no-speech"
+            ? "Didn't hear anything. Click the microphone and try again."
+            : event.error === "aborted"
+              ? ""
+              : "Voice typing stopped working. Try again, or type instead.";
+    });
+    recognition.addEventListener("end", () => {
+      if (listening === recognition) listening = null;
+      if (!listening) showListening(false);
+      if (heard) chatInput.focus();
+    });
+    chatVoiceMessage.textContent = "";
+    listening = recognition;
+    showListening(true);
+    recognition.start();
+  });
+}
 
 // Tap-to-ask buttons, so it's clear what the helper understands. "+ Add an event" puts an example
 // in the box to change before sending.
@@ -6086,6 +6148,7 @@ chatLauncher.addEventListener("click", () => {
   else openChat();
 });
 chatPanel.addEventListener("close", () => {
+  stopListening();
   releasePageAfterChat();
   chatLauncher.innerHTML = LINE_ICONS.chat;
   chatLauncher.setAttribute("aria-label", "Open chat");
