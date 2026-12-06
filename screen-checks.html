@@ -27,13 +27,14 @@
     <h1>Due Next screen checks</h1>
     <p>
       These open Due Next below with pretend tasks kept in memory (no account, nothing saved), then drag, click,
-      and time things the way a person would. They take about 20 seconds.
+      and time things the way a person would. They take about 20 seconds. Add <code>?width=620</code> to the
+      address to run them in a narrower window.
     </p>
     <p id="summary">Running…</p>
     <ul id="results"></ul>
     <iframe id="app" title="Due Next on pretend data"></iframe>
     <script type="module">
-      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1796586438";
+      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1796588163";
 
       // The pretend data: one task and one event next Wednesday, so nothing is ever in the past.
       const today = toDateKey(new Date());
@@ -51,6 +52,9 @@
       });
 
       const frame = document.getElementById("app");
+      // screen-checks.html?width=620 runs every check in a narrower window, like half a laptop screen.
+      const checkWidth = Number(new URLSearchParams(location.search).get("width"));
+      if (checkWidth >= 320) frame.style.width = `${checkWidth}px`;
       const page = () => frame.contentDocument;
       const saved = (key) => JSON.parse(frame.contentWindow.localStorage.getItem(key));
       const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -310,6 +314,25 @@
         assertEqual(saved(STORAGE_KEY)[0].score, 88);
         assertEqual(page().querySelector(".grades-line").textContent, "CS 124: 88% (B+) so far · from 1 score");
         page().querySelector('[data-mode-tab="calendar"]').click();
+      });
+
+      // Last, since it deletes the pretend task.
+      check("Delete in a task's Change window deletes it", async () => {
+        const block = await waitFor(taskBlock, "Check task");
+        block.querySelector(".chip-open").click();
+        const dialog = page().getElementById("add-dialog");
+        assertEqual(dialog.open, true);
+        const remove = page().getElementById("delete-task");
+        assertEqual(remove.hidden, false);
+        remove.click();
+        await pause(100);
+        assertEqual(dialog.open, false);
+        assertEqual(saved(STORAGE_KEY), []);
+        if (!toast().textContent.startsWith("Deleted “Check task”")) throw new Error(`message said “${toast().textContent}”`);
+        // New tasks have nothing to delete yet.
+        page().getElementById("new-task").click();
+        assertEqual(page().getElementById("delete-task").hidden, true);
+        dialog.close();
       });
 
       const results = document.getElementById("results");

@@ -1523,6 +1523,7 @@ select {
 
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -3487,6 +3488,11 @@ body:not(.signed-out) .auth-screen {
   color: var(--overdue);
 }
 
+/* Next to Lock in on this, which keeps the gap before Cancel and Save. */
+.delete-task {
+  color: var(--overdue);
+}
+
 /* Your own events: filled in their group or class color, unlike Google's gray ones, and clickable. */
 .google-event.due-event {
   --fill: var(--none-fill);
@@ -4937,9 +4943,9 @@ h1 {
   }
 }
 
-/* Phones: Day view scrolls with the page instead of squeezing everything into one screen height,
-   and the day's hours get most of the screen. */
-@media (max-width: 520px) {
+/* Narrower windows and phones: Day view scrolls with the page instead of squeezing everything into
+   one screen height, and the day's hours get most of the screen, with Today and Start by below. */
+@media (max-width: 1000px) {
   body.day-mode main {
     height: auto;
     padding: 32px 24px 64px;
@@ -5101,9 +5107,9 @@ h1 {
   }
 }
 
-/* Phones: the calendar comes first when the app opens. Today and Start by sit below it, and the
-   notification banner stays hidden (iPhones don't show website reminders, so it can't be fixed). */
-@media (max-width: 520px) {
+/* Whenever Today and Start by can't sit beside the calendar (half a screen, a tablet, a phone, and
+   Week up to 1400px), the calendar comes first and they sit below it. */
+@media (max-width: 1000px) {
   .side-panels {
     order: 1;
   }
@@ -5111,7 +5117,17 @@ h1 {
   body.day-mode .workspace {
     grid-template-rows: auto auto;
   }
+}
 
+@media (max-width: 1400px) {
+  body[data-view="week"] .side-panels {
+    order: 1;
+  }
+}
+
+/* Phones: the notification banner stays hidden (iPhones don't show website reminders, so it can't
+   be fixed). */
+@media (max-width: 520px) {
   #notify-banner {
     display: none;
   }

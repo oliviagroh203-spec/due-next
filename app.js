@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1796586438";
+} from "./account.js?v=1796588163";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1796586438";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796586438";
+} from "./google-calendar.js?v=1796588163";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796588163";
 import {
   addDays,
   addMonths,
@@ -205,7 +205,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1796586438";
+} from "./tasks.js?v=1796588163";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -256,6 +256,7 @@ const addDialog = document.getElementById("add-dialog");
 const addDialogTitle = document.getElementById("add-dialog-title");
 const addSubmitButton = document.getElementById("add-submit");
 const focusFromEditButton = document.getElementById("focus-from-edit");
+const deleteTaskButton = document.getElementById("delete-task");
 const form = document.getElementById("add-form");
 const nameInput = document.getElementById("task-name");
 const courseInput = document.getElementById("task-course");
@@ -3689,6 +3690,7 @@ function openAddDialog(dateKey) {
   form.reset();
   kindSwitch.hidden = false;
   focusFromEditButton.hidden = true;
+  deleteTaskButton.hidden = true;
   deleteEventButton.hidden = true;
   eventStart.write("");
   eventEnd.write("");
@@ -3741,6 +3743,7 @@ function openEditDialog(task, { showSteps = false } = {}) {
   deleteEventButton.hidden = true;
   setFormKind("task");
   focusFromEditButton.hidden = task.done;
+  deleteTaskButton.hidden = false;
   showFormMessage(task.seriesId ? "This is one of a repeating task. Changes apply to this one only." : "", {
     info: true,
   });
@@ -3781,6 +3784,7 @@ function openEditEvent(event) {
   form.reset();
   kindSwitch.hidden = true;
   focusFromEditButton.hidden = true;
+  deleteTaskButton.hidden = true;
   deleteEventButton.hidden = false;
   showFormMessage("");
   nameInput.value = event.name;
@@ -4820,6 +4824,12 @@ document.addEventListener("visibilitychange", () => {
 
 // Esc would close the full-screen page by accident, so it only leaves through its buttons.
 focusScreen.addEventListener("cancel", (event) => event.preventDefault());
+
+deleteTaskButton.addEventListener("click", () => {
+  const task = tasks.find((other) => other.id === editingTaskId);
+  addDialog.close();
+  if (task) deleteTask(task);
+});
 
 focusFromEditButton.addEventListener("click", () => {
   const task = tasks.find((other) => other.id === editingTaskId);
