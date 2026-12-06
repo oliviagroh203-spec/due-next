@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1796588390";
+} from "./account.js?v=1796588776";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,11 +17,13 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1796588390";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796588390";
+} from "./google-calendar.js?v=1796588776";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796588776";
 import {
   addDays,
   addMonths,
+  parseTimeAvailable,
+  suggestTasks,
   cleanTimeZoneChoice,
   deviceTimeZone,
   HOME_ZONE_KEY,
@@ -205,7 +207,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1796588390";
+} from "./tasks.js?v=1796588776";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -4492,8 +4494,37 @@ function openFocusStart(task = null) {
   focusTaskField.hidden = task !== null || choices.length === 0;
   focusNoTasks.hidden = task !== null || choices.length > 0;
   focusLengthSection.hidden = task === null && choices.length === 0;
+  focusTimeForm.hidden = task !== null || choices.length === 0;
+  focusTimeForm.reset();
+  focusTimeMessage.textContent = "";
   focusStartDialog.showModal();
 }
+
+// "How much time do you have?": the most urgent task that fits (see suggestTasks), locked in on
+// for that long, straight away.
+const focusTimeForm = document.getElementById("focus-time-form");
+const focusTimeInput = document.getElementById("focus-time-input");
+const focusTimeMessage = document.getElementById("focus-time-message");
+
+function lockInForTime(minutes) {
+  const now = clockNow();
+  const pick = suggestTasks(tasks, toDateKey(now), toTimeKey(now), minutes)[0]?.task ?? unfinishedTasksSoonestFirst()[0];
+  if (!pick) return false;
+  taskToFocusOn = pick;
+  startFocus(minutes, false);
+  return true;
+}
+
+focusTimeForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const minutes = parseTimeAvailable(focusTimeInput.value);
+  if (minutes === null) {
+    focusTimeMessage.textContent = "Type how much time you have, like 45 min or 1 hour.";
+    focusTimeInput.focus();
+    return;
+  }
+  if (!lockInForTime(minutes)) focusTimeMessage.textContent = "You don't have any unfinished tasks to lock in on.";
+});
 
 function unfinishedTasksSoonestFirst() {
   const now = clockNow();
@@ -5816,7 +5847,8 @@ function offerToFinish(task) {
   });
 }
 
-function showSuggestion(suggestions, index) {
+// With `minutes` ("I have 45 minutes"), Lock in starts right away for that long.
+function showSuggestion(suggestions, index, minutes = null) {
   if (suggestions.length === 0) {
     addChatMessage("Nothing needs doing in the next week. Enjoy the break.");
     return;
@@ -5829,13 +5861,18 @@ function showSuggestion(suggestions, index) {
   addChatMessage(`I'd do “${task.name}”.\n${reason}${task.course ? ` · ${task.course}` : ""}`, {
     actions: [
       {
-        label: "Lock in",
+        label: minutes ? `Lock in for ${formatDuration(minutes)}` : "Lock in",
         onClick: () => {
           chatPanel.close();
-          openFocusStart(task);
+          if (minutes) {
+            taskToFocusOn = task;
+            startFocus(minutes, false);
+          } else {
+            openFocusStart(task);
+          }
         },
       },
-      { label: "Something else", onClick: () => showSuggestion(suggestions, index + 1) },
+      { label: "Something else", onClick: () => showSuggestion(suggestions, index + 1, minutes) },
     ],
   });
 }
@@ -5909,7 +5946,7 @@ function replyToMessage(text) {
       );
       break;
     case "suggest":
-      showSuggestion(request.suggestions, 0);
+      showSuggestion(request.suggestions, 0, request.minutes === null ? null : parseTimeAvailable(`${request.minutes} min`));
       break;
     case "add":
       offerToAdd(request.details);

@@ -1538,6 +1538,16 @@ function findDurationPhrase(text) {
   return { minutes, start: match.index, end: match.index + match[0].length };
 }
 
+// "45 min", "1 hour", "1.5 hrs", "half an hour", or just "30" (minutes), as minutes for a Lock in
+// session: at least 5, at most MAX_FOCUS_MINUTES. null if there's no time in it.
+export const MAX_FOCUS_MINUTES = 180;
+export function parseTimeAvailable(text) {
+  const plain = text.trim().match(/^(\d+)$/);
+  const minutes = plain ? Number(plain[1]) : findDurationPhrase(text)?.minutes;
+  if (!minutes || minutes < 1) return null;
+  return Math.min(Math.max(Math.round(minutes), 5), MAX_FOCUS_MINUTES);
+}
+
 // The closest choice in the task form's "how long" row.
 function nearestEstimate(minutes) {
   return ESTIMATE_OPTIONS.filter((option) => option.minutes > 0).reduce((best, option) =>

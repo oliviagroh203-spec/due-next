@@ -2141,6 +2141,28 @@ select {
   margin-right: auto;
 }
 
+.focus-time-form {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.focus-time-row {
+  display: flex;
+  gap: 8px;
+}
+
+.focus-time-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.focus-or {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
 .focus-lengths {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

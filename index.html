@@ -42,8 +42,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Nunito:wght@400;500;600;700;800&display=swap" />
-    <link rel="stylesheet" href="style.css?v=1796588390" />
-    <script type="module" src="account.js?v=1796588390"></script>
+    <link rel="stylesheet" href="style.css?v=1796588776" />
+    <script type="module" src="account.js?v=1796588776"></script>
   </head>
   <body class="signed-out">
     <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title">
@@ -287,6 +287,16 @@
         <p id="focus-no-tasks" class="missed-details" hidden>
           You don't have any unfinished tasks. Add a task first, then lock in on it.
         </p>
+        <form id="focus-time-form" class="focus-time-form" novalidate hidden>
+          <label for="focus-time-input">How much time do you have?</label>
+          <div class="focus-time-row">
+            <input id="focus-time-input" type="text" placeholder="45 min, 1 hour" autocomplete="off" />
+            <button type="submit" class="primary-button">Start</button>
+          </div>
+          <p class="step-help">Due Next picks the most urgent task that fits and starts right away.</p>
+          <p id="focus-time-message" class="form-message" role="status" aria-live="polite"></p>
+          <p class="missed-details focus-or">Or pick a task and a length yourself:</p>
+        </form>
         <div id="focus-task-field" class="field" hidden>
           <label for="focus-task-select">What are you working on?</label>
           <select id="focus-task-select"></select>

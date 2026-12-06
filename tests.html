@@ -57,6 +57,7 @@
         planStudySessions,
         missedReminderTasks,
         nextDueTitle,
+        parseTimeAvailable,
         moveClockTime,
         moveTaskZone,
         moveEventZone,
@@ -190,7 +191,7 @@
         freeWindows,
         describeFreeWindows,
         authErrorMessage,
-      } from "./tasks.js?v=1796588390";
+      } from "./tasks.js?v=1796588776";
 
       const tests = [];
       const test = (name, body) => tests.push({ name, body });
@@ -783,6 +784,20 @@
         assertEqual(nextDueTitle([due("MP 5", "2026-11-28", "13:00"), due("Essay", "2026-12-03", "")], now), "MP 5 in 3h · Due Next");
         assertEqual(nextDueTitle([due("Essay", "2026-11-29", "17:00")], now), "Essay tomorrow · Due Next");
         assertEqual(nextDueTitle([{ ...due("Old", "2026-11-28", "11:00"), done: true }, due("Past", "2026-11-27", "")], now), "Due Next");
+      });
+
+      test("how much time you have becomes a Lock in length", () => {
+        assertEqual(parseTimeAvailable("45 min"), 45);
+        assertEqual(parseTimeAvailable("1 hour"), 60);
+        assertEqual(parseTimeAvailable("1.5 hrs"), 90);
+        assertEqual(parseTimeAvailable("half an hour"), 30);
+        assertEqual(parseTimeAvailable(" 30 "), 30);
+        // Too short or too long is kept to 5 minutes to 3 hours.
+        assertEqual(parseTimeAvailable("2 min"), 5);
+        assertEqual(parseTimeAvailable("5 hours"), 180);
+        assertEqual(parseTimeAvailable(""), null);
+        assertEqual(parseTimeAvailable("a while"), null);
+        assertEqual(parseTimeAvailable("0"), null);
       });
 
       test("a Central deadline shows at the same moment in Pacific time", () => {
