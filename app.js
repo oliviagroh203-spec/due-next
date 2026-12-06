@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1796588163";
+} from "./account.js?v=1796588390";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,8 +17,8 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1796588163";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796588163";
+} from "./google-calendar.js?v=1796588390";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796588390";
 import {
   addDays,
   addMonths,
@@ -205,7 +205,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1796588163";
+} from "./tasks.js?v=1796588390";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -6550,6 +6550,9 @@ function showTwoStepMessage(text, { isInfo = false } = {}) {
 
 function showTwoStepSetting() {
   const on = twoStepIsOn();
+  // Hidden for now (2026-12-06): it was never tried end to end, and Firebase's side isn't switched on.
+  // An account that already has it on still sees it, so it can be turned off.
+  document.getElementById("two-step").hidden = !on;
   twoStepStatus.textContent = on
     ? "✓ On. Signing in asks for your password and a 6-digit code from your authenticator app."
     : "Off. Turn it on so signing in also needs a 6-digit code from an app on your phone, so a stolen password isn't enough.";
