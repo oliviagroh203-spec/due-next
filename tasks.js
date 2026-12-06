@@ -239,6 +239,22 @@ export function classGrades(tasks, scale = USUAL_GRADE_SCALE) {
     .sort((a, b) => a.course.localeCompare(b.course));
 }
 
+// A class's grade if `task` got `score`, without saving it: { course, before (its grade now, or null
+// with no scores yet), after }. null if the task has no class.
+export function whatIfGrade(tasks, task, score, scale = USUAL_GRADE_SCALE) {
+  const course = (task.course ?? "").trim();
+  if (!course) return null;
+  const gradeOf = (list) => classGrades(list, scale).find((grade) => grade.course === course) ?? null;
+  const pretend = tasks.map((other) => (other.id === task.id ? { ...other, score } : other));
+  return { course, before: gradeOf(tasks), after: gradeOf(pretend) };
+}
+
+// "Pretend: 75% on Exam 4 would make MATH 220 83.7% (B), now 88% (B+)."
+export function describeWhatIf({ course, before, after }, taskName, score) {
+  const now = before ? `, now ${before.percent}% (${before.letter})` : "";
+  return `Pretend: ${score}% on ${taskName} would make ${course} ${after.percent}% (${after.letter})${now}.`;
+}
+
 // The grade you're aiming for in each class (Semester → Grades), as { course: letter }.
 export const GRADE_GOALS_KEY = "due-grade-goals";
 

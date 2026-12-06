@@ -34,7 +34,7 @@
     <ul id="results"></ul>
     <iframe id="app" title="Due Next on pretend data"></iframe>
     <script type="module">
-      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1796589097";
+      import { addDays, createEvent, createTask, EVENTS_KEY, startOfWeek, STORAGE_KEY, toDateKey } from "./tasks.js?v=1796589783";
 
       // The pretend data: one task and one event next Wednesday, so nothing is ever in the past.
       const today = toDateKey(new Date());
@@ -309,10 +309,24 @@
         const form = await waitFor(() => page().querySelector(".grades-add"), "the Add a score row");
         const score = form.querySelector('input[type="number"]');
         score.value = "88";
-        form.querySelector("button").click();
+        form.querySelector('button[type="submit"]').click();
         await pause(100);
         assertEqual(saved(STORAGE_KEY)[0].score, 88);
         assertEqual(page().querySelector(".grades-line").textContent, "CS 124: 88% (B+) so far · from 1 score");
+        page().querySelector('[data-mode-tab="calendar"]').click();
+      });
+
+      check("What if shows a pretend grade and saves nothing", async () => {
+        page().querySelector('[data-mode-tab="semester"]').click();
+        const form = await waitFor(() => page().querySelector(".grades-add"), "the score row");
+        form.querySelector('[data-score-mode="what-if"]').click();
+        assertEqual(form.querySelector('button[type="submit"]').textContent, "Try it");
+        form.querySelector('input[type="number"]').value = "70";
+        form.querySelector('button[type="submit"]').click();
+        await pause(100);
+        assertEqual(form.querySelector(".grades-what-if").textContent, "Pretend: 70% on Check task would make CS 124 70% (C-), now 88% (B+).");
+        assertEqual(saved(STORAGE_KEY)[0].score, 88);
+        form.querySelector('[data-score-mode="save"]').click();
         page().querySelector('[data-mode-tab="calendar"]').click();
       });
 

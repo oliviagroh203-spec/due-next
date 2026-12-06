@@ -4529,6 +4529,57 @@ body[data-mode="semester"] :is(#go-to-today, #previous-period, #next-period, #pe
   display: none;
 }
 
+/* Save a score | What if: tabs above the score row. */
+.grades-add-tabs {
+  display: flex;
+  flex-basis: 100%;
+  gap: 4px;
+}
+
+.grades-add-tab {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.grades-add-tab[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.grades-add-hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* What if looks different from saving: a dashed outline around the pretend score. */
+.grades-add.is-pretend .weight-input {
+  border-style: dashed;
+}
+
+/* A pretend score's grade, never saved. */
+.grades-what-if {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.grades-what-if:empty {
+  display: none;
+}
+
 /* Progress: Lock in time on each day this week. */
 .focus-days {
   display: grid;

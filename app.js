@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1796589097";
+} from "./account.js?v=1796589783";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,11 +17,13 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1796589097";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796589097";
+} from "./google-calendar.js?v=1796589783";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796589783";
 import {
   addDays,
   addMonths,
+  describeWhatIf,
+  whatIfGrade,
   parseTimeAvailable,
   suggestTasks,
   cleanTimeZoneChoice,
@@ -207,7 +209,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1796589097";
+} from "./tasks.js?v=1796589783";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -1581,17 +1583,53 @@ function renderAddScore(classTasks) {
   const percent = document.createElement("span");
   percent.className = "weight-hint";
   percent.textContent = "%";
-  const save = document.createElement("button");
-  save.type = "submit";
-  save.className = "primary-button grades-add-save";
-  save.textContent = "Save";
+  const submit = document.createElement("button");
+  submit.type = "submit";
+  submit.className = "primary-button grades-add-save";
+  const hint = document.createElement("p");
+  hint.className = "grades-add-hint";
   const message = document.createElement("p");
   message.className = "grades-add-message";
   message.setAttribute("role", "alert");
+  const whatIfLine = document.createElement("p");
+  whatIfLine.className = "grades-what-if";
+  whatIfLine.setAttribute("aria-live", "polite");
+
+  // Two tabs, so saving a real score and trying a pretend one never look like the same thing.
+  const tabs = document.createElement("div");
+  tabs.className = "grades-add-tabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Save a score or try a pretend one");
+  const tabFor = (mode, text) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "grades-add-tab";
+    tab.setAttribute("role", "tab");
+    tab.dataset.scoreMode = mode;
+    tab.textContent = text;
+    tab.addEventListener("click", () => showMode(mode));
+    return tab;
+  };
+  tabs.append(tabFor("save", "Save a score"), tabFor("what-if", "What if"));
+
+  function showMode(mode) {
+    scoreMode = mode;
+    const pretend = mode === "what-if";
+    form.classList.toggle("is-pretend", pretend);
+    for (const tab of tabs.children) tab.setAttribute("aria-selected", String(tab.dataset.scoreMode === mode));
+    label.textContent = pretend ? "Pretend score" : "Add a score";
+    submit.textContent = pretend ? "Try it" : "Save";
+    hint.textContent = pretend ? "Pretend only, nothing is saved." : "Saved to your grades.";
+    score.setAttribute("aria-label", pretend ? "Pretend score, in percent" : "Score you got, in percent");
+    message.textContent = "";
+    whatIfLine.textContent = "";
+  }
+
   const chosenTask = () => tasks.find((task) => task.id === select.value);
   const showScore = () => {
     score.value = chosenTask()?.score ?? "";
     message.textContent = "";
+    whatIfLine.textContent = "";
   };
   select.addEventListener("change", showScore);
   showScore();
@@ -1600,9 +1638,17 @@ function renderAddScore(classTasks) {
     const task = chosenTask();
     const value = cleanScore(score.value);
     if (!task) return;
+    const pretend = scoreMode === "what-if";
     if (score.value.trim() === "" || value === null) {
-      message.textContent = "Type a score from 0 to 150.";
+      whatIfLine.textContent = "";
+      message.textContent = pretend ? "Type a pretend score from 0 to 150." : "Type a score from 0 to 150.";
       score.focus();
+      return;
+    }
+    message.textContent = "";
+    if (pretend) {
+      // The class grade it would give, shown but never saved.
+      whatIfLine.textContent = describeWhatIf(whatIfGrade(tasks, task, value, gradeScale()), task.name, value);
       return;
     }
     task.score = value;
@@ -1610,9 +1656,13 @@ function renderAddScore(classTasks) {
     render();
     showToast(`Saved ${value}% for “${task.name}”.`);
   });
-  form.append(label, select, score, percent, save, message);
+  form.append(tabs, label, select, score, percent, submit, hint, message, whatIfLine);
+  showMode(scoreMode);
   return form;
 }
+
+// Which tab the Grades card's score row is on ("save" or "what-if"), kept across redraws.
+let scoreMode = "save";
 
 // While someone is typing a score in the card, the once-a-minute redraw waits, so it isn't wiped.
 function typingAScore() {

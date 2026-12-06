@@ -57,6 +57,8 @@
         planStudySessions,
         missedReminderTasks,
         nextDueTitle,
+        whatIfGrade,
+        describeWhatIf,
         parseTimeAvailable,
         moveClockTime,
         moveTaskZone,
@@ -191,7 +193,7 @@
         freeWindows,
         describeFreeWindows,
         authErrorMessage,
-      } from "./tasks.js?v=1796589097";
+      } from "./tasks.js?v=1796589783";
 
       const tests = [];
       const test = (name, body) => tests.push({ name, body });
@@ -784,6 +786,21 @@
         assertEqual(nextDueTitle([due("MP 5", "2026-11-28", "13:00"), due("Essay", "2026-12-03", "")], now), "MP 5 in 3h · Due Next");
         assertEqual(nextDueTitle([due("Essay", "2026-11-29", "17:00")], now), "Essay tomorrow · Due Next");
         assertEqual(nextDueTitle([{ ...due("Old", "2026-11-28", "11:00"), done: true }, due("Past", "2026-11-27", "")], now), "Due Next");
+      });
+
+      test("a pretend score shows the grade it would give, without saving it", () => {
+        const scored = (name, score, weight = 0) => ({ ...task(name, "2026-12-01"), course: "MATH 220", score, weight });
+        const exam4 = scored("Exam 4", null);
+        const list = [scored("Exam 1", 90), scored("Exam 2", 86), exam4];
+        const result = whatIfGrade(list, exam4, 75);
+        assertEqual([result.before.percent, result.after.percent], [88, 83.7]);
+        assertEqual(describeWhatIf(result, "Exam 4", 75), "Pretend: 75% on Exam 4 would make MATH 220 83.7% (B), now 88% (B+).");
+        // Nothing saved.
+        assertEqual(exam4.score, null);
+        // A first score has nothing to compare to.
+        const first = whatIfGrade([exam4], exam4, 95);
+        assertEqual(describeWhatIf(first, "Exam 4", 95), "Pretend: 95% on Exam 4 would make MATH 220 95% (A).");
+        assertEqual(whatIfGrade([{ ...exam4, course: "" }], { ...exam4, course: "" }, 80), null);
       });
 
       test("how much time you have becomes a Lock in length", () => {
