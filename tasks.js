@@ -997,6 +997,87 @@ function zonedMoment([year, month, day, hours, minutes, seconds], timeZone) {
   return new Date(wallClock - offsetAt(firstGuess));
 }
 
+// Time zones. Saved tasks and events keep the clock times of a "home" zone (where they were typed or
+// imported); the zone picked in Settings is the one everything is shown in. Converting between them
+// keeps the real moment, so an 11:59 PM Illinois deadline shows as 9:59 PM in Pacific time.
+export const TIME_ZONE_KEY = "due-time-zone";
+export const HOME_ZONE_KEY = "due-home-zone";
+export const TIME_ZONE_CHOICES = [
+  { id: "device", label: "Match my device" },
+  { id: "America/New_York", label: "Eastern" },
+  { id: "America/Chicago", label: "Central" },
+  { id: "America/Denver", label: "Mountain" },
+  { id: "America/Los_Angeles", label: "Pacific" },
+  { id: "America/Anchorage", label: "Alaska" },
+  { id: "Pacific/Honolulu", label: "Hawaii" },
+];
+
+export function deviceTimeZone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+export function cleanTimeZoneChoice(value) {
+  return TIME_ZONE_CHOICES.some((choice) => choice.id === value) ? value : "device";
+}
+
+export function isKnownTimeZone(timeZone) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const wallClockFormats = new Map();
+
+// A Date whose local fields (getHours, getDate, ...) read as the clock in `timeZone` at `moment`,
+// so the rest of Due Next can keep working with plain local dates.
+export function wallClockIn(timeZone, moment) {
+  if (!wallClockFormats.has(timeZone)) {
+    wallClockFormats.set(
+      timeZone,
+      new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }),
+    );
+  }
+  const parts = Object.fromEntries(wallClockFormats.get(timeZone).formatToParts(moment).map((part) => [part.type, Number(part.value)]));
+  return new Date(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second, moment.getMilliseconds());
+}
+
+// The same moment as `date` at `time` in `fromZone`, as a date and time in `toZone`.
+export function moveClockTime(date, time, fromZone, toZone) {
+  if (fromZone === toZone || !time) return { date, time };
+  const [year, month, day] = date.split("-").map(Number);
+  const [hours, minutes] = time.split(":").map(Number);
+  const moment = zonedMoment([year, month, day, hours, minutes, 0], fromZone);
+  if (!moment) return { date, time };
+  const shown = wallClockIn(toZone, moment);
+  return { date: toDateKey(shown), time: toTimeKey(shown) };
+}
+
+// A task with its due time moved between zones. Tasks due "any time that day" keep their day.
+export function moveTaskZone(task, fromZone, toZone) {
+  if (!task.due || !task.time) return task;
+  const { date, time } = moveClockTime(task.due, task.time, fromZone, toZone);
+  return { ...task, due: date, time };
+}
+
+// An event (or calendar entry) with its start and end moved between zones. All-day ones stay put.
+// `endSameDay` keeps the end on the start's day, for calendar pieces that can't run past midnight.
+export function moveEventZone(event, fromZone, toZone, { endSameDay = false } = {}) {
+  if (!event.date || !event.start || fromZone === toZone) return event;
+  const start = moveClockTime(event.date, event.start, fromZone, toZone);
+  const end = event.end ? moveClockTime(event.date, event.end, fromZone, toZone) : { date: start.date, time: "" };
+  const clippedEnd = endSameDay && end.date !== start.date ? (end.date > start.date ? "23:59" : "00:00") : end.time;
+  return { ...event, date: start.date, start: start.time, end: clippedEnd };
+}
+
+// Moved Google events ({ entryId: { date, start, end } }) moved between zones; hidden ones stay as they are.
+export function moveGoogleChangesZone(changes, fromZone, toZone) {
+  if (fromZone === toZone) return changes;
+  return Object.fromEntries(Object.entries(changes).map(([id, change]) => [id, change.hidden ? change : moveEventZone(change, fromZone, toZone)]));
+}
+
 function canvasEvent(fields) {
   const summary = unescapeIcsText(fields.SUMMARY);
   const tagMatch = summary.match(/\s*\[([^\]]*)\]$/);
@@ -2640,6 +2721,7 @@ export const SYNCED_KEYS = [
   FINALS_KEY,
   GRADE_GOALS_KEY,
   GRADE_SCALE_KEY,
+  HOME_ZONE_KEY,
   "due-celebrate",
   "due-theme",
   "due-background",

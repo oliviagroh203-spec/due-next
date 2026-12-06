@@ -42,8 +42,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Nunito:wght@400;500;600;700;800&display=swap" />
-    <link rel="stylesheet" href="style.css?v=1795925006" />
-    <script type="module" src="account.js?v=1795925006"></script>
+    <link rel="stylesheet" href="style.css?v=1796586438" />
+    <script type="module" src="account.js?v=1796586438"></script>
   </head>
   <body class="signed-out">
     <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title">
@@ -523,6 +523,7 @@
           <button type="button" class="settings-row" data-settings-section="look">Look</button>
           <button type="button" class="settings-row" data-settings-section="quick-picks">Quick picks</button>
           <button type="button" class="settings-row" data-settings-section="reminders">Reminders</button>
+          <button type="button" class="settings-row" data-settings-section="time-zone">Time zone</button>
           <button type="button" class="settings-row" data-settings-section="workload">Workload</button>
           <button type="button" class="settings-row" data-settings-section="grading">Grading scale</button>
           <button type="button" class="settings-row" data-settings-section="canvas">Canvas</button>
@@ -629,6 +630,13 @@
               to leave instead. You can pick differently for one event.
             </p>
             <div id="travel-mode-options" class="settings-options"></div>
+          </section>
+
+          <section class="settings-page" data-settings-page="time-zone" aria-labelledby="settings-time-zone-title" hidden>
+            <h3 id="settings-time-zone-title" class="settings-page-title">Time zone</h3>
+            <p class="step-help">Due Next shows every time in this zone, on this device. Deadlines keep their real moment: 11:59 PM Central shows as 9:59 PM Pacific.</p>
+            <div id="time-zone-options" class="settings-options"></div>
+            <p id="time-zone-now" class="step-help" aria-live="polite"></p>
           </section>
 
           <section class="settings-page" data-settings-page="workload" aria-labelledby="settings-workload-title" hidden>

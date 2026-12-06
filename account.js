@@ -14,7 +14,7 @@ import {
   signInError,
   syncedData,
   twoStepCodeError,
-} from "./tasks.js?v=1795925006";
+} from "./tasks.js?v=1796586438";
 
 // Firebase's web settings. These aren't secret: they only say which Firebase project to use.
 // What keeps each person's tasks private is the security rule in the Firebase console, which lets
@@ -335,7 +335,7 @@ async function startApp() {
   appStarted = true;
   document.body.classList.remove("signed-out");
   watchSavedChanges();
-  await import("./app.js?v=1795925006");
+  await import("./app.js?v=1796586438");
 }
 
 async function handleSignedIn(user) {
@@ -359,7 +359,7 @@ async function startScreenCheck() {
   }
   appStarted = true;
   document.body.classList.remove("signed-out");
-  await import("./app.js?v=1795925006");
+  await import("./app.js?v=1796586438");
 }
 
 async function start() {

@@ -57,6 +57,12 @@
         planStudySessions,
         missedReminderTasks,
         nextDueTitle,
+        moveClockTime,
+        moveTaskZone,
+        moveEventZone,
+        moveGoogleChangesZone,
+        wallClockIn,
+        cleanTimeZoneChoice,
         classGrades,
         finalScoreNeeded,
         describeFinalNeeded,
@@ -184,7 +190,7 @@
         freeWindows,
         describeFreeWindows,
         authErrorMessage,
-      } from "./tasks.js?v=1795925006";
+      } from "./tasks.js?v=1796586438";
 
       const tests = [];
       const test = (name, body) => tests.push({ name, body });
@@ -777,6 +783,43 @@
         assertEqual(nextDueTitle([due("MP 5", "2026-11-28", "13:00"), due("Essay", "2026-12-03", "")], now), "MP 5 in 3h · Due Next");
         assertEqual(nextDueTitle([due("Essay", "2026-11-29", "17:00")], now), "Essay tomorrow · Due Next");
         assertEqual(nextDueTitle([{ ...due("Old", "2026-11-28", "11:00"), done: true }, due("Past", "2026-11-27", "")], now), "Due Next");
+      });
+
+      test("a Central deadline shows at the same moment in Pacific time", () => {
+        const central = "America/Chicago";
+        const pacific = "America/Los_Angeles";
+        assertEqual(moveClockTime("2026-12-03", "23:59", central, pacific), { date: "2026-12-03", time: "21:59" });
+        // Just after midnight in Illinois is still the day before in California.
+        assertEqual(moveClockTime("2026-12-04", "01:00", central, pacific), { date: "2026-12-03", time: "23:00" });
+        // There and back gives the same time.
+        assertEqual(moveClockTime("2026-12-03", "21:59", pacific, central), { date: "2026-12-03", time: "23:59" });
+        // Tasks due "any time that day" keep their day.
+        const anytime = { ...task("Essay", "2026-12-03"), time: "" };
+        assertEqual(moveTaskZone(anytime, central, pacific), anytime);
+        assertEqual(moveTaskZone({ ...anytime, time: "23:59" }, central, pacific).time, "21:59");
+      });
+
+      test("events and moved Google events change zone, all-day ones stay", () => {
+        const central = "America/Chicago";
+        const pacific = "America/Los_Angeles";
+        const lecture = { id: "e", name: "CS 124", date: "2026-12-03", start: "09:00", end: "10:15" };
+        assertEqual(moveEventZone(lecture, central, pacific), { ...lecture, start: "07:00", end: "08:15" });
+        const allDay = { ...lecture, start: "", end: "" };
+        assertEqual(moveEventZone(allDay, central, pacific), allDay);
+        // A calendar piece that would run past midnight stops at the end of its day.
+        const late = { ...lecture, start: "22:30", end: "23:59" };
+        assertEqual(moveEventZone(late, central, "America/New_York", { endSameDay: true }), { ...late, start: "23:30", end: "23:59" });
+        const changes = { a: { date: "2026-12-03", start: "12:00", end: "13:00" }, b: { hidden: true } };
+        assertEqual(moveGoogleChangesZone(changes, central, pacific), { a: { date: "2026-12-03", start: "10:00", end: "11:00" }, b: { hidden: true } });
+      });
+
+      test("the clock reads in the picked zone, and unknown choices match the device", () => {
+        const moment = new Date(Date.UTC(2026, 11, 4, 5, 30)); // 11:30 PM Dec 3 in Central
+        const pacificClock = wallClockIn("America/Los_Angeles", moment);
+        assertEqual([pacificClock.getDate(), pacificClock.getHours(), pacificClock.getMinutes()], [3, 21, 30]);
+        assertEqual(cleanTimeZoneChoice("America/Los_Angeles"), "America/Los_Angeles");
+        assertEqual(cleanTimeZoneChoice("Mars/Base"), "device");
+        assertEqual(cleanTimeZoneChoice(null), "device");
       });
 
       test("only the first copy of a repeating task gets its steps", () => {

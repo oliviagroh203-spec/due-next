@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1795925006";
+} from "./account.js?v=1796586438";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,11 +17,21 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1795925006";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1795925006";
+} from "./google-calendar.js?v=1796586438";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796586438";
 import {
   addDays,
   addMonths,
+  cleanTimeZoneChoice,
+  deviceTimeZone,
+  HOME_ZONE_KEY,
+  isKnownTimeZone,
+  moveEventZone,
+  moveGoogleChangesZone,
+  moveTaskZone,
+  TIME_ZONE_CHOICES,
+  TIME_ZONE_KEY,
+  wallClockIn,
   addTimerMinutes,
   COURSE_COLOR_COUNT,
   courseColorIndex,
@@ -195,7 +205,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1795925006";
+} from "./tasks.js?v=1796586438";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -303,6 +313,42 @@ const missedMessage = document.getElementById("missed-message");
 const missedLaterButton = document.getElementById("missed-later");
 const missedAllDoneButton = document.getElementById("missed-all-done");
 
+// Time zones (see moveClockTime in tasks.js): saved times are clock times in homeZone, and everything
+// on screen and in memory is in shownZone, picked in Settings → Time zone (on this device only).
+let homeZone = loadHomeZone();
+let shownZone = zoneFor(timeZoneChoice());
+
+function timeZoneChoice() {
+  try {
+    return cleanTimeZoneChoice(localStorage.getItem(TIME_ZONE_KEY));
+  } catch {
+    return "device";
+  }
+}
+
+function zoneFor(choice) {
+  return choice === "device" ? deviceTimeZone() : choice;
+}
+
+// The zone saved times are in: the first device's zone, remembered with the account so every device
+// reads them the same way.
+function loadHomeZone() {
+  try {
+    const saved = localStorage.getItem(HOME_ZONE_KEY);
+    if (saved && isKnownTimeZone(saved)) return saved;
+    localStorage.setItem(HOME_ZONE_KEY, deviceTimeZone());
+  } catch {
+    // Without storage, this device's zone is the home zone.
+  }
+  return deviceTimeZone();
+}
+
+// Now, on the shown zone's clock (see wallClockIn).
+function clockNow() {
+  const now = new Date();
+  return shownZone === deviceTimeZone() ? now : wallClockIn(shownZone, now);
+}
+
 let tasks = [];
 let events = [];
 // "calendar" or "semester", switched by the tabs next to the name. It always opens on the calendar.
@@ -318,7 +364,7 @@ let progress = { sessions: [], completions: [] };
 // Today's plan: { date, freeText, windows, blocks, unscheduled, skippedIds }, or null.
 let dayPlan = null;
 // The date being looked at: the day in day view, or any day of the week or month in those views.
-let visibleDate = toDateKey(new Date());
+let visibleDate = toDateKey(clockNow());
 let view = "week";
 let dayLayout = "timeline";
 // Set when the day view should scroll to the current hour (on opening it or changing day),
@@ -370,7 +416,7 @@ function showStorageError(message) {
 function loadGoogleChanges() {
   try {
     const saved = JSON.parse(localStorage.getItem(GOOGLE_CHANGES_KEY) ?? "{}");
-    googleChanges = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    googleChanges = saved && typeof saved === "object" && !Array.isArray(saved) ? moveGoogleChangesZone(saved, homeZone, shownZone) : {};
   } catch {
     googleChanges = {};
   }
@@ -378,7 +424,7 @@ function loadGoogleChanges() {
 
 function persistGoogleChanges() {
   try {
-    localStorage.setItem(GOOGLE_CHANGES_KEY, JSON.stringify(googleChanges));
+    localStorage.setItem(GOOGLE_CHANGES_KEY, JSON.stringify(moveGoogleChangesZone(googleChanges, shownZone, homeZone)));
   } catch {
     showStorageError("Couldn't save your changes to Google events in this browser.");
   }
@@ -386,7 +432,7 @@ function persistGoogleChanges() {
 
 function persistEvents() {
   try {
-    saveEvents(localStorage, events);
+    saveEvents(localStorage, events.map((event) => moveEventZone(event, shownZone, homeZone)));
   } catch {
     showStorageError("Couldn't save your events in this browser. Changes will be lost when you close the page.");
   }
@@ -394,7 +440,7 @@ function persistEvents() {
 
 function persist() {
   try {
-    saveTasks(localStorage, tasks);
+    saveTasks(localStorage, tasks.map((task) => moveTaskZone(task, shownZone, homeZone)));
   } catch {
     showStorageError("Couldn't save your tasks in this browser. Changes will be lost when you close the page.");
   }
@@ -431,7 +477,7 @@ function persistProgress() {
 
 // Checking a task off counts toward progress and streaks; unchecking takes it back.
 function creditCompletion(task) {
-  recordCompletion(progress, task.id, toDateKey(new Date()));
+  recordCompletion(progress, task.id, toDateKey(clockNow()));
   persistProgress();
 }
 
@@ -577,8 +623,20 @@ const searchHint = document.getElementById("search-hint");
 const searchResults = document.getElementById("search-results");
 const SEARCH_HIGHLIGHT_MS = 2500;
 
+// Google's events, fetched in this device's zone, moved into the shown zone. Kept until Google's
+// list or the zone changes, since the calendar asks for them on every redraw.
+let shownGoogleCache = { source: null, zone: null, entries: [] };
+function shownGoogleEntries() {
+  const source = googleCalendarEntries();
+  if (shownGoogleCache.source !== source || shownGoogleCache.zone !== shownZone) {
+    const entries = source.map((entry) => moveEventZone(entry, deviceTimeZone(), shownZone, { endSameDay: true }));
+    shownGoogleCache = { source, zone: shownZone, entries };
+  }
+  return shownGoogleCache.entries;
+}
+
 function searchableEvents() {
-  const google = applyGoogleChanges(eventsNotInTasks(googleCalendarEntries(), tasks), googleChanges);
+  const google = applyGoogleChanges(eventsNotInTasks(shownGoogleEntries(), tasks), googleChanges);
   return [...google, ...eventEntries(events, groups)];
 }
 
@@ -590,7 +648,7 @@ function describeFound(item) {
 
 function renderSearch() {
   const text = searchInput.value.trim();
-  const found = searchEverything(text, { tasks, events: searchableEvents() }, toDateKey(new Date()));
+  const found = searchEverything(text, { tasks, events: searchableEvents() }, toDateKey(clockNow()));
   searchHint.textContent = !text
     ? "Type part of a name or class, like HW10 or MATH 220."
     : found.length === 0
@@ -718,7 +776,7 @@ deleteDialog.addEventListener("click", (event) => {
 });
 
 function isMissed(task) {
-  const now = new Date();
+  const now = clockNow();
   return urgencyOf(task, toDateKey(now), toTimeKey(now)) === "overdue";
 }
 
@@ -787,7 +845,7 @@ function renderChip(task, subtitle, { showRescheduleButton = false, showFocusBut
     badge.textContent = "Missed";
     text.append(badge);
   }
-  const startText = describeStart(task, toDateKey(new Date()));
+  const startText = describeStart(task, toDateKey(clockNow()));
   if (startText && !missed) {
     const start = document.createElement("span");
     start.className = `chip-start${startText === "Start now!" ? " start-now" : ""}`;
@@ -901,7 +959,7 @@ function eventsOn(dateKey) {
     const shown = events.filter((event) => matchesFilter(event, calendarFilter));
     return googleEventsOn(eventEntries(shown, groups), dateKey);
   }
-  const google = applyGoogleChanges(eventsNotInTasks(googleCalendarEntries(), tasks), googleChanges);
+  const google = applyGoogleChanges(eventsNotInTasks(shownGoogleEntries(), tasks), googleChanges);
   const holidays = holidaysShown() ? holidaysOn(dateKey) : [];
   return googleEventsOn([...holidays, ...google, ...eventEntries(events, groups)], dateKey);
 }
@@ -1150,7 +1208,7 @@ function renderWeek(todayKey) {
   });
   grid.append(layer);
 
-  const now = new Date();
+  const now = clockNow();
   const todayIndex = days.indexOf(todayKey);
   const nowRow = grid.querySelector(`[data-hour="${now.getHours()}"]`);
   if (todayIndex >= 0 && nowRow) {
@@ -1268,7 +1326,7 @@ const busyWeekNote = document.getElementById("busy-week-note");
 function updateBusyWeekNote() {
   const date = dueInput.value;
   const others = tasks.filter((task) => task.id !== editingTaskId);
-  const weeks = /^\d{4}-\d{2}-\d{2}$/.test(date) ? semesterWeeks(others, toDateKey(new Date()), { workload: chosenWorkload() }) : [];
+  const weeks = /^\d{4}-\d{2}-\d{2}$/.test(date) ? semesterWeeks(others, toDateKey(clockNow()), { workload: chosenWorkload() }) : [];
   const index = weeks.findIndex((week) => week.start === startOfWeek(date));
   const week = weeks[index];
   const busy = week && (week.level === "busy" || week.level === "very-busy");
@@ -1343,7 +1401,7 @@ function chosenWorkload() {
 // hidden in Due Next). With one class picked, only your events for that class.
 function semesterEvents() {
   if (calendarFilter) return eventEntries(events.filter((event) => matchesFilter(event, calendarFilter)), groups);
-  return [...applyGoogleChanges(eventsNotInTasks(googleCalendarEntries(), tasks), googleChanges), ...eventEntries(events, groups)];
+  return [...applyGoogleChanges(eventsNotInTasks(shownGoogleEntries(), tasks), googleChanges), ...eventEntries(events, groups)];
 }
 
 // "+5 hours of events beyond a usual week"
@@ -1487,7 +1545,7 @@ function renderFinalNeeded(grade, classTasks) {
 // first tried to type one). Past and checked-off work comes first, most recent first, then what's
 // coming up; picking one shows the score it already has.
 function renderAddScore(classTasks) {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   const isPast = (task) => task.done || task.due <= todayKey;
   const past = classTasks.filter(isPast).sort((a, b) => b.due.localeCompare(a.due));
   const upcoming = classTasks.filter((task) => !isPast(task)).sort((a, b) => a.due.localeCompare(b.due));
@@ -1613,7 +1671,7 @@ function renderGetAhead(week) {
   button.title = `Add steps to ${big.map((task) => task.name).join(", ")}`;
   button.addEventListener("click", (event) => {
     event.stopPropagation();
-    const todayKey = toDateKey(new Date());
+    const todayKey = toDateKey(clockNow());
     for (const task of big) {
       // Starting the week before, like the card's tip says (or today, if that's sooner).
       const steps = suggestSteps(task, todayKey, { from: addDays(task.due, -7) });
@@ -1722,7 +1780,7 @@ function showMode(next) {
   for (const tab of modeTabs) tab.setAttribute("aria-selected", String(tab.dataset.modeTab === next));
   semesterPage.hidden = next !== "semester";
   if (next === "semester") {
-    renderSemester(toDateKey(new Date()));
+    renderSemester(toDateKey(clockNow()));
     window.scrollTo(0, 0);
   }
 }
@@ -1835,7 +1893,7 @@ document.addEventListener("pointerup", () => {
 function dropOnMonthDay({ task, event }, day) {
   if (task) {
     if (task.due === day) return render();
-    const problem = pastTimeError(day, task.time, new Date());
+    const problem = pastTimeError(day, task.time, clockNow());
     if (problem) {
       render();
       showToast(problem);
@@ -1957,7 +2015,7 @@ function renderTimeline(dayTasks, dayEvents, daySteps, isToday) {
     timeline.append(row);
   }
 
-  const now = new Date();
+  const now = clockNow();
   const timedEvents = dayEvents.filter((entry) => entry.start);
   const hours = timelineHours([...dayTasks, ...timedEvents.map((entry) => ({ time: entry.start }))]);
   const lastHour = hours.at(-1);
@@ -2225,7 +2283,7 @@ function dropDrag(drag, pointer) {
   }
   if (drag.kind === "move-task") {
     const time = clockFromMinutes(start);
-    const problem = pastTimeError(day, time, new Date());
+    const problem = pastTimeError(day, time, clockNow());
     if (problem) {
       render();
       showToast(problem);
@@ -2371,7 +2429,7 @@ function renderDayList(dayTasks, dayEvents, daySteps, nowTime) {
 
 // The hour to scroll to: an hour before now on today, otherwise the first timed task.
 function startingHour(dayTasks, isToday) {
-  if (isToday) return new Date().getHours() - 1;
+  if (isToday) return clockNow().getHours() - 1;
   const firstTimed = dayTasks.find((task) => task.time);
   return firstTimed ? Number(firstTimed.time.slice(0, 2)) : 0;
 }
@@ -2395,7 +2453,7 @@ function renderDayView(todayKey) {
   const content =
     dayLayout === "timeline"
       ? renderTimeline(dayTasks, dayEvents, daySteps, isToday)
-      : renderDayList(dayTasks, dayEvents, daySteps, isToday ? toTimeKey(new Date()) : null);
+      : renderDayList(dayTasks, dayEvents, daySteps, isToday ? toTimeKey(clockNow()) : null);
   dayContent.replaceChildren(content);
   if (dayLayout === "timeline") {
     placeTimelineEvents(content);
@@ -2420,7 +2478,7 @@ function renderDayView(todayKey) {
 }
 
 function renderOverdue(todayKey) {
-  const overdue = groupTasks(tasks, todayKey, toTimeKey(new Date())).overdue;
+  const overdue = groupTasks(tasks, todayKey, toTimeKey(clockNow())).overdue;
   overdueCount.textContent = String(overdue.length);
   overdueSection.classList.toggle("has-overdue", overdue.length > 0);
   // With nothing overdue the row goes away instead of saying "Overdue 0".
@@ -2449,7 +2507,7 @@ function renderTimeToStart(toStart, todayKey) {
 // Today's to-do list beside the calendar: pinned tasks (★) first, then missed tasks (in red), then
 // everything due today, then work due later whose day to begin has arrived.
 function renderTodayList(todayKey) {
-  const nowTime = toTimeKey(new Date());
+  const nowTime = toTimeKey(clockNow());
   const pinned = pinnedTasks(tasks);
   const notPinned = (task) => !pinned.includes(task);
   // Within each part, heavier work (a bigger grade weight) comes first.
@@ -2550,9 +2608,9 @@ function renderControls() {
 function render() {
   // Redrawing mid-drag would pull the grid out from under the pointer; it redraws on drop instead.
   if (gridDrag || monthDrag?.moved) return;
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   // The tab says what's due next, so a pinned tab or the window title shows it at a glance.
-  document.title = nextDueTitle(tasks, new Date());
+  document.title = nextDueTitle(tasks, clockNow());
   renderControls();
   renderPeriodLabel();
   renderOverdue(todayKey);
@@ -2796,7 +2854,7 @@ const taskTime = createTimeSlots(document.getElementById("task-time"), () => hig
 function attachTimeList(group, list, slots, { pastAllowed = false, offerTomorrow = false, onPick = () => {} } = {}) {
   function open() {
     const chosen = slots.read().time ?? "";
-    const now = new Date();
+    const now = clockNow();
     const todayKey = toDateKey(now);
     const tomorrowKey = addDays(todayKey, 1);
     const choices = timeChoices(dueInput.value, now).map((choice) => ({
@@ -2903,7 +2961,7 @@ function highlightChosenPick() {
 }
 
 function renderQuickPicks() {
-  const now = new Date();
+  const now = clockNow();
   const forToday = dueInput.value === toDateKey(now);
   quickPicksLabel.textContent = forToday ? `Quick picks · it's ${formatTime(toTimeKey(now))}` : "Quick picks";
   quickPicksList.replaceChildren(
@@ -2945,7 +3003,7 @@ repeatSelect.append(...REPEAT_OPTIONS.map(({ id, label }) => new Option(label, i
 // The Repeats menu and its weekday pills (Sunday first, like the calendar).
 repeatsSelect.append(...TASK_REPEAT_OPTIONS.map(({ id, label }) => new Option(label, id)));
 repeatWeekdays.append(
-  ...weekDays(startOfWeek(toDateKey(new Date()))).map((dateKey) => {
+  ...weekDays(startOfWeek(toDateKey(clockNow()))).map((dateKey) => {
     const option = document.createElement("label");
     option.className = "quick-pick reminder-option";
     const checkbox = document.createElement("input");
@@ -3165,7 +3223,7 @@ function renderStepRows() {
 }
 
 suggestStepsButton.addEventListener("click", () => {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   if (!nameInput.value.trim() || !dueInput.value) {
     showFormMessage("Type the task's name and due date first, so the steps fit it.");
     return;
@@ -3179,7 +3237,7 @@ suggestStepsButton.addEventListener("click", () => {
 });
 
 addStepButton.addEventListener("click", () => {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   formSteps.push({ id: crypto.randomUUID(), name: "", date: nextStepDate(formSteps, dueInput.value || todayKey, todayKey), done: false });
   renderStepRows();
   renderOptionSummaries();
@@ -3194,7 +3252,7 @@ function renderOptionSummaries() {
   groupSummary.replaceChildren(...(summaryColor === undefined ? [] : [groupDot(summaryColor)]), summaryText);
 
   const estimateMinutes = chosenEstimate();
-  const startText = dueInput.value ? describeStart({ due: dueInput.value, estimateMinutes, done: false }, toDateKey(new Date())) : "";
+  const startText = dueInput.value ? describeStart({ due: dueInput.value, estimateMinutes, done: false }, toDateKey(clockNow())) : "";
   estimateStart.hidden = !(estimateMinutes && startText);
   estimateStart.textContent = startText;
 
@@ -3239,7 +3297,7 @@ function setUpQuickTimesEditor({ listId, choiceId, addId, messageId }) {
   const message = document.getElementById(messageId);
 
   // The menu starts at 7 AM (and comes back there when the form resets) instead of midnight.
-  choice.append(...timeChoices("", new Date()).map(({ time, label }) => new Option(label, time, time === "07:00", time === "07:00")));
+  choice.append(...timeChoices("", clockNow()).map(({ time, label }) => new Option(label, time, time === "07:00", time === "07:00")));
 
   function render() {
     list.replaceChildren(
@@ -3994,7 +4052,7 @@ form.addEventListener("submit", (event) => {
   const editedTask = tasks.find((task) => task.id === editingTaskId);
   // Only a new or changed time is checked, so a missed task can still be renamed without moving it.
   const timeChanged = !editedTask || editedTask.due !== input.due || editedTask.time !== input.time;
-  const pastProblem = timeChanged ? pastTimeError(input.due, input.time, new Date()) : null;
+  const pastProblem = timeChanged ? pastTimeError(input.due, input.time, clockNow()) : null;
   if (pastProblem) {
     showFormMessage(pastProblem);
     taskTime.focus();
@@ -4045,7 +4103,7 @@ function notificationsSupported() {
 // Shown when a task has reminders but notifications can't be shown yet.
 function renderNotifyBanner() {
   const permission = notificationsSupported() ? Notification.permission : "unsupported";
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   const eventReminders = events.some(
     (event) => event.date >= todayKey && eventReminderOption(event, defaultEventReminder()).minutes !== null,
   );
@@ -4103,7 +4161,7 @@ function showReminder(name, body, tag) {
 }
 
 function remind(task) {
-  showReminder(task.name, describeReminder(task, new Date()), task.id);
+  showReminder(task.name, describeReminder(task, clockNow()), task.id);
 }
 
 // Checks notifications right away, asking for permission first if the browser hasn't been asked.
@@ -4144,20 +4202,25 @@ let lastReminderCheck = savedReminderCheck(Date.now());
 // One card (and one notification) for everything missed: "MP 5 (due today at 11:59 PM), …".
 function showMissedReminders(missed) {
   if (missed.length === 0) return;
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   const list = missed.map((task) => `${task.name} (due ${describeDue(task, todayKey)})`).join(", ");
   const body = `While Due Next was closed or asleep, you missed reminders for: ${list}`;
   showReminder(missed.length === 1 ? "Missed reminder" : `${missed.length} missed reminders`, body, "missed-reminders");
 }
 
 function checkReminders() {
-  const now = Date.now();
+  const realNow = Date.now();
+  // Due times are clock times in the shown zone, so the check runs on that zone's clock; the saved
+  // check stays real time, so changing the zone doesn't look like time passing.
+  const shift = clockNow().getTime() - realNow;
+  const now = realNow + shift;
   const lateFrom = now - STALE_REMINDER_MS;
-  if (lastReminderCheck < lateFrom) showMissedReminders(missedReminderTasks(tasks, lastReminderCheck, lateFrom, now));
-  const from = Math.max(lastReminderCheck, lateFrom);
-  lastReminderCheck = now;
+  const lastCheck = lastReminderCheck + shift;
+  if (lastCheck < lateFrom) showMissedReminders(missedReminderTasks(tasks, lastCheck, lateFrom, now));
+  const from = Math.max(lastCheck, lateFrom);
+  lastReminderCheck = realNow;
   try {
-    localStorage.setItem(REMINDERS_CHECKED_KEY, String(now));
+    localStorage.setItem(REMINDERS_CHECKED_KEY, String(realNow));
   } catch {
     // Without it, reminders missed while closed just aren't caught up on.
   }
@@ -4208,7 +4271,7 @@ function showMissedTask() {
     return;
   }
 
-  const now = new Date();
+  const now = clockNow();
   const position = missedTotal - missedQueue.length + 1;
   missedProgress.hidden = missedSingle || missedTotal === 1;
   missedProgress.textContent = `Missed task ${position} of ${missedTotal}`;
@@ -4261,7 +4324,7 @@ function finishMissedTask(toastText) {
 
 function moveMissedTask(due, time) {
   const task = currentMissedTask();
-  const error = rescheduleError(due, time, new Date());
+  const error = rescheduleError(due, time, clockNow());
   if (error) {
     missedMessage.textContent = error;
     return;
@@ -4326,14 +4389,14 @@ addDialog.addEventListener("click", (event) => {
 // New tasks default to today, or to the day being looked at in day view,
 // or to the 1st when looking at a month that doesn't include today.
 function newTaskDate() {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   if (view === "day") return visibleDate;
   if (view === "month" && startOfMonth(visibleDate) !== startOfMonth(todayKey)) return startOfMonth(visibleDate);
   return todayKey;
 }
 
 document.getElementById("new-task").addEventListener("click", () => openAddDialog(newTaskDate()));
-document.getElementById("go-to-today").addEventListener("click", () => showDate(toDateKey(new Date())));
+document.getElementById("go-to-today").addEventListener("click", () => showDate(toDateKey(clockNow())));
 
 // Keyboard shortcuts (Olivia wanted Control, so a stray key never opens anything): Ctrl+N opens a
 // new task, Ctrl+/ jumps to search, Ctrl+T goes to today. They're ignored while typing in a box and
@@ -4357,7 +4420,7 @@ document.addEventListener("keydown", (event) => {
   } else if (key === "t") {
     event.preventDefault();
     if (mode !== "calendar") showMode("calendar");
-    showDate(toDateKey(new Date()));
+    showDate(toDateKey(clockNow()));
   }
 });
 function movePeriod(direction) {
@@ -4420,7 +4483,7 @@ function openFocusStart(task = null) {
   document.getElementById("focus-start-title").textContent = task ? `Lock in on “${task.name}”` : "Lock in";
   const choices = task ? [] : unfinishedTasksSoonestFirst();
   focusTaskSelect.replaceChildren(
-    ...choices.map((choice) => new Option(`${choice.name} · ${describeDue(choice, toDateKey(new Date()))}`, choice.id)),
+    ...choices.map((choice) => new Option(`${choice.name} · ${describeDue(choice, toDateKey(clockNow()))}`, choice.id)),
   );
   focusTaskField.hidden = task !== null || choices.length === 0;
   focusNoTasks.hidden = task !== null || choices.length > 0;
@@ -4429,7 +4492,7 @@ function openFocusStart(task = null) {
 }
 
 function unfinishedTasksSoonestFirst() {
-  const now = new Date();
+  const now = clockNow();
   const groups = groupTasks(tasks, toDateKey(now), toTimeKey(now));
   return [...groups.overdue, ...groups.today, ...groups.week, ...groups.later];
 }
@@ -4614,7 +4677,7 @@ function recordFocusProgress() {
   const { task, timer, leaves, logEntry } = focusSession;
   const group = groups.find((other) => other.id === task.groupId);
   focusSession.logEntry = recordFocus(progress, logEntry, {
-    date: toDateKey(new Date()),
+    date: toDateKey(clockNow()),
     minutes: timerMinutesDone(timer, Date.now()),
     leaves,
     label: group?.name ?? (task.course || "Other"),
@@ -5010,7 +5073,7 @@ function renderImportRow(event, index, todayKey) {
 }
 
 function showImportPreview(found, newEvents, emptyText) {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   renderImportGroups();
   importGroupRow.hidden = found.length === 0;
   importReminderRow.hidden = found.length === 0;
@@ -5077,7 +5140,9 @@ function previewTextImport(text) {
   );
 }
 
-function previewCalendarImport(events) {
+function previewCalendarImport(found) {
+  // Calendar files are read in this device's zone; tasks in memory are in the shown zone.
+  const events = found.map((event) => moveTaskZone(event, deviceTimeZone(), shownZone));
   importSource = "calendar";
   importBreakdown = [];
   importExistingWeights = [];
@@ -5188,7 +5253,7 @@ importForm.addEventListener("submit", (event) => {
   const groupId = group.id;
   const level = importReminderLevel.value;
   const updates = existingTasksToUpdate();
-  const now = new Date();
+  const now = clockNow();
   const chosenRows = importCheckboxes().filter((checkbox) => checkbox.checked);
   const newTasks = chosenRows.map((checkbox) => {
     const found = importEvents[Number(checkbox.value)];
@@ -5257,7 +5322,7 @@ let planExactChoice = null;
 const DEFAULT_EXACT = { from: 9 * 60, to: 17 * 60, minutes: 90 };
 
 function nowInMinutes() {
-  const now = new Date();
+  const now = clockNow();
   return now.getHours() * 60 + now.getMinutes();
 }
 
@@ -5265,7 +5330,7 @@ function loadDayPlan() {
   try {
     const saved = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "null");
     // A plan is only for the day it was made.
-    dayPlan = saved?.date === toDateKey(new Date()) ? saved : null;
+    dayPlan = saved?.date === toDateKey(clockNow()) ? saved : null;
   } catch {
     dayPlan = null;
   }
@@ -5281,7 +5346,7 @@ function saveDayPlan() {
 
 // typed is true for a plan from free time typed in the chat, which replanning keeps as typed.
 function makeDayPlan({ freeText, windows, typed = false }) {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   const skippedIds = dayPlan?.skippedIds ?? [];
   const maxMinutes = planExactChoice?.minutes ?? planHours * 60;
   const plan = planDay(tasks, windows, { todayKey, nowMinutes: nowInMinutes(), skippedIds, maxMinutes });
@@ -5411,7 +5476,7 @@ function noFreeTimeMessage(range) {
 function chosenFreeTime() {
   const range = planExactChoice ? { start: planExactChoice.from, end: planExactChoice.to } : PLAN_PERIODS[planPeriod];
   if (range.end <= range.start) return { error: "Pick an end time after the start time." };
-  const busy = eventsOn(toDateKey(new Date())).filter((entry) => entry.start);
+  const busy = eventsOn(toDateKey(clockNow())).filter((entry) => entry.start);
   const windows = freeWindows(busy, nowInMinutes(), range);
   if (windows.length === 0) return { error: noFreeTimeMessage(range) };
   return { windows, freeText: describeFreeWindows(windows) };
@@ -5563,7 +5628,7 @@ function offerToAddEvent(details) {
 const PLAN_AHEAD_SESSION_DAYS = 7;
 
 function offerActivityPlan(activity) {
-  const now = new Date();
+  const now = clockNow();
   const todayKey = toDateKey(now);
   const weeks = semesterWeeks(tasks, todayKey, { workload: chosenWorkload(), events: semesterEvents() });
   const levelOf = (dateKey) => weeks.find((week) => week.start === startOfWeek(dateKey))?.level ?? "free";
@@ -5641,7 +5706,7 @@ function offerActivityPlan(activity) {
 
 // "Your busiest weeks: Dec 6 – 12 (Busy · 2 projects, 5 assignments), …", with a button to the Semester tab.
 function replyWithBusiestWeeks() {
-  const weeks = semesterWeeks(tasks, toDateKey(new Date()), { workload: chosenWorkload() });
+  const weeks = semesterWeeks(tasks, toDateKey(clockNow()), { workload: chosenWorkload() });
   const busiest = weeks.filter((week) => week.busiest).sort((a, b) => b.score - a.score);
   if (busiest.length === 0) {
     addChatMessage("No busy weeks coming up. Every week ahead looks light or steady.");
@@ -5655,7 +5720,7 @@ function replyWithBusiestWeeks() {
 
 // "Next week (Nov 22 – 28): Busy · 1 exam, 4 assignments. Heaviest: Sat, Nov 28 · 1 exam. Get ahead: …"
 function replyWithWeek(weekStart) {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   const weeks = semesterWeeks(tasks, todayKey, { workload: chosenWorkload() });
   const index = weeks.findIndex((week) => week.start === weekStart);
   const label = weekStart === startOfWeek(todayKey) ? "This week" : weekStart === addDays(startOfWeek(todayKey), 7) ? "Next week" : "That week";
@@ -5671,7 +5736,7 @@ function replyWithWeek(weekStart) {
 
 // The gaps between classes and events on a day, 8 AM to 10 PM, the same way Plan my day finds them.
 function replyWithFreeTime(dateKey) {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   const busy = eventsOn(dateKey).filter((entry) => entry.start);
   const windows = freeWindows(busy, dateKey === todayKey ? nowInMinutes() : 0, { start: PLAN_DAY_START, end: PLAN_DAY_END });
   const day = dateKey === todayKey ? "today" : dateKey === addDays(todayKey, 1) ? "tomorrow" : formatDay(dateKey, { weekday: "long", month: "short", day: "numeric" });
@@ -5706,7 +5771,7 @@ function offerToMove(task, due, time) {
       {
         label: "✓ Move it",
         onClick: () => {
-          const problem = rescheduleError(due, time, new Date());
+          const problem = rescheduleError(due, time, clockNow());
           if (problem) {
             addChatMessage(problem);
             return;
@@ -5724,7 +5789,7 @@ function offerToMove(task, due, time) {
 }
 
 function offerToFinish(task) {
-  addChatMessage(`Check off “${task.name}” (due ${describeDue(task, toDateKey(new Date()))})?`, {
+  addChatMessage(`Check off “${task.name}” (due ${describeDue(task, toDateKey(clockNow()))})?`, {
     actions: [
       {
         label: "✓ Check it off",
@@ -5792,15 +5857,15 @@ function replyToPlan(freeText) {
 }
 
 function replyWithProgress() {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   const { current } = streakInfo(progress, todayKey);
   const week = weekProgress(progress, todayKey);
   addChatMessage(`${current}-day streak\nThis week: ${formatDuration(week.minutes)} locked in, ${week.tasksDone} ${week.tasksDone === 1 ? "task" : "tasks"} finished.`);
 }
 
 function replyToMessage(text) {
-  const request = understandMessage(text, tasks, new Date());
-  const todayKey = toDateKey(new Date());
+  const request = understandMessage(text, tasks, clockNow());
+  const todayKey = toDateKey(clockNow());
   switch (request.type) {
     case "hello":
       addChatMessage("Hi! What can I help with?");
@@ -5990,7 +6055,7 @@ document.getElementById("dismiss-chat-greeting").addEventListener("click", hideC
 const progressPanel = document.getElementById("progress-panel");
 
 function renderProgress() {
-  const todayKey = toDateKey(new Date());
+  const todayKey = toDateKey(clockNow());
   const { current, longest, activeToday } = streakInfo(progress, todayKey);
   document.getElementById("streak-count").textContent = current === 1 ? "1-day streak" : `${current}-day streak`;
   let note = "Lock in for 10 minutes or check off a task to start one.";
@@ -6084,6 +6149,55 @@ function showSettingsSection(section) {
 for (const row of settingsRows) {
   row.addEventListener("click", () => showSettingsSection(row.dataset.settingsSection));
 }
+
+// Time zone: which zone Due Next shows times in, on this device only. Deadlines keep their real
+// moment, so they move on the clock (11:59 PM Central is 9:59 PM Pacific).
+const timeZoneOptions = document.getElementById("time-zone-options");
+const timeZoneNow = document.getElementById("time-zone-now");
+
+function timeZoneLabel(zone) {
+  return TIME_ZONE_CHOICES.find((choice) => choice.id === zone)?.label ?? zone.replace(/^.*\//, "").replaceAll("_", " ");
+}
+
+function showChosenTimeZone() {
+  const chosen = timeZoneChoice();
+  for (const option of timeZoneOptions.children) option.setAttribute("aria-pressed", String(option.dataset.timeZoneChoice === chosen));
+  timeZoneNow.textContent = `It's ${formatTime(toTimeKey(clockNow()))} in ${timeZoneLabel(shownZone)} time.`;
+}
+
+function chooseTimeZone(choice) {
+  try {
+    localStorage.setItem(TIME_ZONE_KEY, choice);
+  } catch {
+    // It still changes for now; it just won't be remembered.
+  }
+  const before = shownZone;
+  shownZone = zoneFor(choice);
+  if (shownZone !== before) {
+    tasks = tasks.map((task) => moveTaskZone(task, before, shownZone));
+    events = events.map((event) => moveEventZone(event, before, shownZone));
+    googleChanges = moveGoogleChangesZone(googleChanges, before, shownZone);
+    visibleDate = toDateKey(clockNow());
+  }
+  showChosenTimeZone();
+  render();
+  showToast(`Showing times in ${timeZoneLabel(shownZone)} time`);
+}
+
+timeZoneOptions.replaceChildren(
+  ...TIME_ZONE_CHOICES.map(({ id, label }) => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "settings-option";
+    option.dataset.timeZoneChoice = id;
+    const name = document.createElement("span");
+    name.className = "settings-option-name";
+    name.textContent = id === "device" ? `${label} (${timeZoneLabel(deviceTimeZone())})` : label;
+    option.append(name);
+    option.addEventListener("click", () => chooseTimeZone(id));
+    return option;
+  }),
+);
 
 // Grading scale: a box per letter with its lowest percent, saved as soon as the scale makes sense.
 const gradeScaleBoxes = document.getElementById("grade-scale-boxes");
@@ -6540,6 +6654,7 @@ document.getElementById("open-settings").addEventListener("click", () => {
   showTwoStepSetting();
   showTwoStepMessage("");
   showChosenLook();
+  showChosenTimeZone();
   settingsQuickTimes.clearMessage();
   settingsQuickTimes.render();
   settingsCanvasMessage.textContent = "";
@@ -6571,8 +6686,8 @@ overdueSection.addEventListener("toggle", () => {
 });
 
 try {
-  tasks = loadTasks(localStorage);
-  events = loadEvents(localStorage);
+  tasks = loadTasks(localStorage).map((task) => moveTaskZone(task, homeZone, shownZone));
+  events = loadEvents(localStorage).map((event) => moveEventZone(event, homeZone, shownZone));
   loadGoogleChanges();
   groups = loadGroups(localStorage);
   progress = loadProgress(localStorage);
@@ -6581,7 +6696,7 @@ try {
   showStorageError("Couldn't read your saved tasks. You can still add tasks, but they may not be saved.");
 }
 // Canvas tasks imported before importedOn existed get settled now, so old past work doesn't show as missed.
-if (settleImportedCanvasTasks(tasks, new Date()) > 0) persist();
+if (settleImportedCanvasTasks(tasks, clockNow()) > 0) persist();
 loadQuickTimes();
 loadViewSettings();
 startGoogleCalendar(render);
@@ -6593,7 +6708,7 @@ const SUNDAY_SHOWN_KEY = "due-sunday-shown";
 const SUNDAY_LIST_LIMIT = 6;
 
 function showSundayPlan() {
-  const now = new Date();
+  const now = clockNow();
   // Opening the app with ?preview=sunday shows the card any day, to check how it looks.
   const preview = new URLSearchParams(location.search).get("preview") === "sunday";
   if (preview) now.setDate(now.getDate() - now.getDay());
@@ -6657,7 +6772,7 @@ function showSundayPlan() {
 // The first time the app opens each morning, show a quick summary of today.
 const MORNING_SHOWN_KEY = "due-morning-shown";
 function showMorningSummary() {
-  const now = new Date();
+  const now = clockNow();
   // Opening the app with ?preview=morning shows the card at any time, to check how it looks.
   const preview = new URLSearchParams(location.search).get("preview") === "morning";
   if (preview) now.setHours(9, 0);
@@ -6683,7 +6798,7 @@ function showMorningSummary() {
   }
 }
 // Ask about missed tasks each time the app opens. "Later" just closes it until next time.
-const missedOnOpen = groupTasks(tasks, toDateKey(new Date()), toTimeKey(new Date())).overdue;
+const missedOnOpen = groupTasks(tasks, toDateKey(clockNow()), toTimeKey(clockNow())).overdue;
 if (missedOnOpen.length > 0) {
   openMissedDialog(
     missedOnOpen.map((task) => task.id),
