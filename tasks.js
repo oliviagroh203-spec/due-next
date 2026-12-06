@@ -1861,6 +1861,26 @@ export function weekProgress(progress, todayKey) {
   };
 }
 
+// A weekly Lock in goal, in hours (Progress → Weekly goal), synced with the account. 0 is no goal.
+export const FOCUS_GOAL_KEY = "due-focus-goal";
+export const FOCUS_GOAL_HOURS = [2, 3, 5, 8, 10, 15, 20];
+
+export function cleanFocusGoal(value) {
+  const hours = Number(value);
+  return FOCUS_GOAL_HOURS.includes(hours) ? hours : 0;
+}
+
+// How this week's Lock in time compares to the goal: { percent (0 to 100), text }.
+export function focusGoalProgress(minutes, goalHours) {
+  const goalMinutes = goalHours * 60;
+  const percent = Math.min(100, Math.round((minutes / goalMinutes) * 100));
+  const text =
+    minutes >= goalMinutes
+      ? `${formatDuration(minutes)} of ${goalHours}h · Goal reached ✓`
+      : `${formatDuration(minutes)} of ${goalHours}h · ${formatDuration(goalMinutes - minutes)} to go`;
+  return { percent, text };
+}
+
 // "45m", "3h", "1h 30m"
 export function formatDuration(minutes) {
   const hours = Math.floor(minutes / 60);
@@ -2748,6 +2768,7 @@ export const SYNCED_KEYS = [
   GRADE_GOALS_KEY,
   GRADE_SCALE_KEY,
   HOME_ZONE_KEY,
+  FOCUS_GOAL_KEY,
   "due-celebrate",
   "due-theme",
   "due-background",

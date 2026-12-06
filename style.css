@@ -4580,6 +4580,46 @@ body[data-mode="semester"] :is(#go-to-today, #previous-period, #next-period, #pe
   display: none;
 }
 
+/* Progress: the weekly goal and its bar. */
+.focus-goal {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.focus-goal-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.focus-goal-track {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.focus-goal-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+
+.focus-goal-meter.is-reached .focus-goal-fill {
+  background: #2e7d32;
+}
+
+.focus-goal-text {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
 /* Progress: Lock in time on each day this week. */
 .focus-days {
   display: grid;

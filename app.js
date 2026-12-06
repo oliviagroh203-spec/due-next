@@ -9,7 +9,7 @@ import {
   startTwoStep,
   turnOffTwoStep,
   twoStepIsOn,
-} from "./account.js?v=1796589783";
+} from "./account.js?v=1796591140";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -17,11 +17,15 @@ import {
   googleCalendarStatus,
   showGoogleRange,
   startGoogleCalendar,
-} from "./google-calendar.js?v=1796589783";
-import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796589783";
+} from "./google-calendar.js?v=1796591140";
+import { currentPosition, pickedPlace, suggestPlaces, tripMinutes } from "./travel.js?v=1796591140";
 import {
   addDays,
   addMonths,
+  cleanFocusGoal,
+  FOCUS_GOAL_HOURS,
+  FOCUS_GOAL_KEY,
+  focusGoalProgress,
   describeWhatIf,
   whatIfGrade,
   parseTimeAvailable,
@@ -209,7 +213,7 @@ import {
   validateTask,
   weekDays,
   weekProgress,
-} from "./tasks.js?v=1796589783";
+} from "./tasks.js?v=1796591140";
 
 const periodLabel = document.getElementById("period-label");
 const weekContainer = document.getElementById("week");
@@ -6214,6 +6218,39 @@ document.getElementById("dismiss-chat-greeting").addEventListener("click", hideC
 // Progress panel: the streak, this week's numbers, and time by class or group.
 const progressPanel = document.getElementById("progress-panel");
 
+// Weekly goal: a dropdown of hours, and a bar of this week's Lock in time toward it.
+const focusGoalSelect = document.getElementById("focus-goal-select");
+focusGoalSelect.append(new Option("No goal", "0"), ...FOCUS_GOAL_HOURS.map((hours) => new Option(`${hours}h of Lock in`, String(hours))));
+
+function focusGoal() {
+  try {
+    return cleanFocusGoal(localStorage.getItem(FOCUS_GOAL_KEY));
+  } catch {
+    return 0;
+  }
+}
+
+function renderFocusGoal(minutes) {
+  const goal = focusGoal();
+  focusGoalSelect.value = String(goal);
+  const meter = document.getElementById("focus-goal-meter");
+  meter.hidden = goal === 0;
+  if (goal === 0) return;
+  const { percent, text } = focusGoalProgress(minutes, goal);
+  document.getElementById("focus-goal-fill").style.width = `${percent}%`;
+  meter.classList.toggle("is-reached", percent >= 100);
+  document.getElementById("focus-goal-text").textContent = text;
+}
+
+focusGoalSelect.addEventListener("change", () => {
+  try {
+    localStorage.setItem(FOCUS_GOAL_KEY, focusGoalSelect.value);
+  } catch {
+    // It still shows for now; it just won't be remembered.
+  }
+  renderProgress();
+});
+
 function renderProgress() {
   const todayKey = toDateKey(clockNow());
   const { current, longest, activeToday } = streakInfo(progress, todayKey);
@@ -6226,6 +6263,7 @@ function renderProgress() {
 
   const week = weekProgress(progress, todayKey);
   document.getElementById("week-time").textContent = formatDuration(week.minutes);
+  renderFocusGoal(week.minutes);
   document.getElementById("week-tasks").textContent = String(week.tasksDone);
   document.getElementById("week-tasks-label").textContent = week.tasksDone === 1 ? "task finished" : "tasks finished";
   document.getElementById("week-focus").textContent =

@@ -42,8 +42,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Nunito:wght@400;500;600;700;800&display=swap" />
-    <link rel="stylesheet" href="style.css?v=1796589783" />
-    <script type="module" src="account.js?v=1796589783"></script>
+    <link rel="stylesheet" href="style.css?v=1796591140" />
+    <script type="module" src="account.js?v=1796591140"></script>
   </head>
   <body class="signed-out">
     <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title">
@@ -516,6 +516,15 @@
           <div class="progress-stat">
             <span id="week-tasks" class="progress-stat-number"></span>
             <span id="week-tasks-label" class="progress-stat-label"></span>
+          </div>
+        </div>
+        <div class="focus-goal">
+          <label class="focus-goal-label">Weekly goal
+            <select id="focus-goal-select"></select>
+          </label>
+          <div id="focus-goal-meter" class="focus-goal-meter" hidden>
+            <div class="focus-goal-track"><span id="focus-goal-fill" class="focus-goal-fill"></span></div>
+            <p id="focus-goal-text" class="focus-goal-text"></p>
           </div>
         </div>
         <ol id="week-days" class="focus-days" aria-label="Lock in time each day this week"></ol>

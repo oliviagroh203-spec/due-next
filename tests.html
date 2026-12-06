@@ -57,6 +57,8 @@
         planStudySessions,
         missedReminderTasks,
         nextDueTitle,
+        focusGoalProgress,
+        cleanFocusGoal,
         whatIfGrade,
         describeWhatIf,
         parseTimeAvailable,
@@ -193,7 +195,7 @@
         freeWindows,
         describeFreeWindows,
         authErrorMessage,
-      } from "./tasks.js?v=1796589783";
+      } from "./tasks.js?v=1796591140";
 
       const tests = [];
       const test = (name, body) => tests.push({ name, body });
@@ -786,6 +788,13 @@
         assertEqual(nextDueTitle([due("MP 5", "2026-11-28", "13:00"), due("Essay", "2026-12-03", "")], now), "MP 5 in 3h · Due Next");
         assertEqual(nextDueTitle([due("Essay", "2026-11-29", "17:00")], now), "Essay tomorrow · Due Next");
         assertEqual(nextDueTitle([{ ...due("Old", "2026-11-28", "11:00"), done: true }, due("Past", "2026-11-27", "")], now), "Due Next");
+      });
+
+      test("the weekly goal shows how close this week's Lock in time is", () => {
+        assertEqual(focusGoalProgress(200, 10), { percent: 33, text: "3h 20m of 10h · 6h 40m to go" });
+        assertEqual(focusGoalProgress(0, 5), { percent: 0, text: "0m of 5h · 5h to go" });
+        assertEqual(focusGoalProgress(130, 2), { percent: 100, text: "2h 10m of 2h · Goal reached ✓" });
+        assertEqual([cleanFocusGoal("10"), cleanFocusGoal("7"), cleanFocusGoal(null)], [10, 0, 0]);
       });
 
       test("a pretend score shows the grade it would give, without saving it", () => {
